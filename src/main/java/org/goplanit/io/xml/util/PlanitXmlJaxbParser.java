@@ -58,8 +58,8 @@ public class PlanitXmlJaxbParser<LATEST, LEGACY> {
    * </ul>
    * 
    * @param xmlRawPLANitAll to extract desired (sub) root element from
-   * @return direct child acting as root element of PLANit root element of encompassing parsed XML file, null if no match
-   * is found
+   * @return direct child acting as root element of PLANit root element of encompassing parsed XML file, null if no
+   * match is found
    */
   @SuppressWarnings("unchecked")
   private LATEST getSubEntityRootElementFromCombinedXmlRootElement(XMLElementPLANit xmlRawPLANitAll) {
@@ -138,9 +138,8 @@ public class PlanitXmlJaxbParser<LATEST, LEGACY> {
       PlanItRunTimeException.throwIfNull(legacyVersionClazz,
               "No XML root element legacy class provided, unable to parse files if this is unknown");
       
-      var input = UrlUtils.asLocalPath(inputSource);
-      PlanItRunTimeException.throwIfNull(input,
-              "Input source %s of XML reader is not a local file or folder, unable to parse", inputSource);
+      var input = UrlUtils.asLocalPathOrThrow(
+              inputSource, "Input source %s of XML reader is not a local file or folder, unable to parse");
 
       /* first try based on dedicated file for this entity LATEST... */
       final File[] xmlFileNames = Files.isRegularFile(input) ?
