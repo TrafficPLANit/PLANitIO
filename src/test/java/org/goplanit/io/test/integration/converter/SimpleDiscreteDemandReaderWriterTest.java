@@ -14,10 +14,14 @@ import org.goplanit.demands.discrete.trip.TripImpl;
 import org.goplanit.demands.discrete.util.DirectionBound;
 import org.goplanit.io.converter.demands.PlanitDiscreteDemandsReaderFactory;
 import org.goplanit.io.converter.demands.PlanitDiscreteDemandsWriterFactory;
+import org.goplanit.io.converter.intermodal.PlanitIntermodalWriterFactory;
+import org.goplanit.io.converter.network.PlanitNetworkReaderFactory;
+import org.goplanit.io.converter.zoning.PlanitZoningReaderFactory;
 import org.goplanit.io.test.integration.TestBase;
 import org.goplanit.io.xml.util.XmlEnumConversionUtil;
 import org.goplanit.logging.Logging;
 import org.goplanit.network.MacroscopicNetwork;
+import org.goplanit.utils.geo.PlanitJtsCrsUtils;
 import org.goplanit.utils.id.IdGenerator;
 import org.goplanit.utils.id.IdGroupingToken;
 import org.goplanit.utils.id.IdMapperType;
@@ -28,6 +32,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.xmlunit.builder.Input;
 import org.xmlunit.matchers.CompareMatcher;
 
@@ -119,6 +124,11 @@ public class SimpleDiscreteDemandReaderWriterTest extends TestBase {
     }
   }
 
+  @AfterAll
+  public static void tearDown() {
+    Logging.closeLogger(LOGGER);
+  }
+
   /**
    * run garbage collection after each test as it apparently is not triggered properly within
    * Eclipse (or takes too long before being triggered)
@@ -127,11 +137,6 @@ public class SimpleDiscreteDemandReaderWriterTest extends TestBase {
   public void afterTest() {
     IdGenerator.reset();
     System.gc();
-  }
-
-  @AfterAll
-  public static void tearDown() {
-    Logging.closeLogger(LOGGER);
   }
 
 
@@ -521,6 +526,46 @@ public class SimpleDiscreteDemandReaderWriterTest extends TestBase {
       LOGGER.severe(e.getMessage());
       fail(e.getMessage());
     }
+  }
+
+  /**
+   * The reference discrete demands read on a zoning reader, which reads the zoning and the network it is on when
+   * reading starts, map onto that zoning as they do onto one given in code: the network and zoning of the other cases
+   * written as PLANit files and read back through PLANit's zoning reader
+   */
+  @Test
+  public void testPlanitXmlToMemoryModelOnAZoningReader(@TempDir Path planitDir) {
+    final Path PLANIT_REF_DIR = Path.of(TEST_CASE_PATH.toString(), "discrete_demands_test", "reference");
+
+    var network = createNetwork();
+    var zoning = createZoning(network);
+    // the writer needs a coordinate reference system, which the network and zoning made in memory leave out
+    network.setCoordinateReferenceSystem(PlanitJtsCrsUtils.CARTESIANCRS);
+    zoning.setCoordinateReferenceSystem(PlanitJtsCrsUtils.CARTESIANCRS);
+    var writer = PlanitIntermodalWriterFactory.create(planitDir.toString());
+    writer.getSettings().getZoningSettings().setRemoveDanglingZones(false);
+    writer.write(network, zoning);
+    // the network and zoning read back get the ids of a fresh read, as the other cases' do
+    IdGenerator.reset();
+
+    var zoningReader = PlanitZoningReaderFactory.create(PlanitNetworkReaderFactory.create(planitDir.toString()));
+    zoningReader.getSettings().setInputSource(planitDir.toString());
+    var demandsReader = PlanitDiscreteDemandsReaderFactory.create(zoningReader);
+    demandsReader.getSettings().setInputSource(PLANIT_REF_DIR.toAbsolutePath().toString());
+    var discreteDemands = (DiscreteDemands) demandsReader.read();
+
+    assertEquals(1, discreteDemands.getTimePeriods().size());
+    assertEquals(2, discreteDemands.getHouseholds().size());
+    assertEquals(4, discreteDemands.getPersons().size());
+    assertEquals(6, discreteDemands.getTours().size());
+    assertEquals(13, discreteDemands.getTrips().size());
+    var workTourP0 = discreteDemands.getTours().stream()
+        .filter(tour -> "0".equals(tour.getXmlId()))
+        .findFirst()
+        .orElseThrow();
+    assertEquals("0", workTourP0.getOrigin().getXmlId());
+    assertEquals("1", workTourP0.getDestination().getXmlId());
+    assertSame(zoningReader.getReferenceNetwork(), demandsReader.getReferenceNetwork());
   }
 
   /**

@@ -1,6 +1,7 @@
 package org.goplanit.io.test;
 
 import org.goplanit.io.converter.demands.PlanitDemandsWriterSettings;
+import org.goplanit.io.converter.demands.PlanitDiscreteDemandsWriterSettings;
 import org.goplanit.io.converter.network.PlanitNetworkWriterSettings;
 import org.goplanit.io.converter.service.PlanitRoutedServicesWriterSettings;
 import org.goplanit.io.converter.service.PlanitServiceNetworkWriterSettings;
@@ -194,5 +195,17 @@ public class PlanitAssertionUtils {
    */
   public static void assertDemandsFilesSimilar(Path resultDir, Path referenceDir) throws IOException {
     assertDemandsFilesSimilar(resultDir.toAbsolutePath().toString(), referenceDir.toAbsolutePath().toString());
+  }
+
+  /**
+   * Assert that discrete demands files in location are similar
+   * @param resultDir result location
+   * @param referenceDir reference location to compare to
+   * @throws IOException when error
+   */
+  public static void assertDiscreteDemandsFilesSimilar(Path resultDir, Path referenceDir) throws IOException {
+    assertXmlFileContentSimilar(
+        resultDir.resolve(PlanitDiscreteDemandsWriterSettings.DEFAULT_DEMANDS_XML).toAbsolutePath().toString(),
+        referenceDir.resolve(PlanitDiscreteDemandsWriterSettings.DEFAULT_DEMANDS_XML).toAbsolutePath().toString());
   }
 }
