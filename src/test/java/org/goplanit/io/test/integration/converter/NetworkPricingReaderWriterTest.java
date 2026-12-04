@@ -205,6 +205,19 @@ public class NetworkPricingReaderWriterTest extends NetworkReaderWriterTestBase 
         xmlIds(readBack.getPricedModeSelection().getPricedModes()));
   }
 
+  /**
+   * Read a pricing file onto a network
+   *
+   * @param file to read
+   * @param pricedNetwork the network the pricing refers to
+   * @return the pricing read
+   */
+  private static NetworkPricing readPricing(Path file, MacroscopicNetwork pricedNetwork) {
+    var settings = new PlanitNetworkPricingReaderSettings();
+    settings.setInputSource(file.toAbsolutePath().toString());
+    return PlanitNetworkPricingReaderFactory.create(settings, pricedNetwork).read();
+  }
+
   /** the example network, read anew for each test */
   private MacroscopicNetwork network;
 
@@ -225,9 +238,7 @@ public class NetworkPricingReaderWriterTest extends NetworkReaderWriterTestBase 
    * @return the pricing read
    */
   private NetworkPricing readPricing(Path file) {
-    var settings = new PlanitNetworkPricingReaderSettings();
-    settings.setInputSource(file.toAbsolutePath().toString());
-    return PlanitNetworkPricingReaderFactory.create(settings, network).read();
+    return readPricing(file, network);
   }
 
   /**
@@ -591,34 +602,26 @@ public class NetworkPricingReaderWriterTest extends NetworkReaderWriterTestBase 
   }
 
   /**
-   * Written with internal ids, the example names a predefined mode by its predefined name and a custom mode by its
-   * internal id, as the network's modes element does with internal ids
+   * The example and its network, in EPSG:4326 near Sydney, written with internal ids and read back: the pricing names
+   * each mode, network and layer as the network file does, a predefined mode by its predefined name, so it reads back
+   * onto the network with every scheme and cap and without warnings
    */
   @Test
-  public void modesNamedAsTheNetworkWritesThemWithInternalIds() throws Exception {
-    var pricing = readPricing(PRICING_PATH.resolve("example").resolve("networkpricing.xml"));
+  public void roundTripWithInternalIds() throws Exception {
+    var original = readPricing(PRICING_PATH.resolve("example").resolve("networkpricing.xml"));
+    var networkDirectory = Files.createDirectories(tempDir.resolve("network"));
+    writeWithInternalIds(network, networkDirectory);
     var writer = PlanitNetworkPricingWriterFactory.create(tempDir.toAbsolutePath().toString());
     writer.setIdMapperType(IdMapperType.ID);
-    writer.write(pricing);
-    var written = JAXBUtils.generateInstanceFromXml(new File[] {tempDir.resolve("network_pricing.xml").toFile()},
-        XMLElementNetworkPricing.class, XMLElementNetworkPricing.class);
+    writer.write(original);
 
-    var modeSchemes = written.getModeschemes().getModeschemes();
-    assertEquals("heavygoods", modeSchemes.stream()
-        .filter(scheme -> "Truck charge".equals(scheme.getName()))
-        .findFirst()
-        .orElseThrow()
-        .getModerefs());
-    assertEquals(String.valueOf(mode("electric_car").getId()), modeSchemes.stream()
-        .filter(scheme -> "Distance charge for electric vehicles".equals(scheme.getName()))
-        .findFirst()
-        .orElseThrow()
-        .getModerefs());
-    assertEquals("motorcycle,taxi", written.getLocationschemes().getLocationschemes().stream()
-        .filter(scheme -> "Congestion charge zone".equals(scheme.getName()))
-        .findFirst()
-        .orElseThrow()
-        .getExemptmoderefs());
+    var networkReadBack = PlanItIOTestHelper.readNetwork(networkDirectory);
+    var readBack = new NetworkPricing[1];
+    assertEquals(0, LogRecorder.countWarnings(PlanitNetworkPricingReader.class,
+        () -> readBack[0] = readPricing(tempDir.resolve("network_pricing.xml"), networkReadBack)));
+    assertEquals(original.streamSchemes().count(), readBack[0].streamSchemes().count());
+    assertEquals(original.getCaps().size(), readBack[0].getCaps().size());
+    assertEquals(0, readerWarnings.getCount());
   }
 
   /**
