@@ -6,16 +6,25 @@ import org.goplanit.io.converter.network.PlanitNetworkWriterSettings;
 import org.goplanit.io.converter.service.PlanitRoutedServicesWriterSettings;
 import org.goplanit.io.converter.service.PlanitServiceNetworkWriterSettings;
 import org.goplanit.io.converter.zoning.PlanitZoningWriterSettings;
+import org.goplanit.utils.math.Precision;
 import org.goplanit.utils.misc.FileUtils;
+import org.xmlunit.diff.Comparison;
+import org.xmlunit.diff.ComparisonResult;
+import org.xmlunit.diff.ComparisonType;
+import org.xmlunit.diff.DifferenceEvaluators;
 import org.xmlunit.matchers.CompareMatcher;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Set;
 
 /**
  * Utilities for asserting PLANit outputs of integration tests
  */
 public class PlanitAssertionUtils {
+
+  /** GML elements holding coordinates, by local name, whose values are compared within a tolerance */
+  private static final Set<String> GML_COORDINATE_ELEMENTS = Set.of("pos", "posList");
 
   /**
    * Create Path from location string for network
@@ -63,7 +72,44 @@ public class PlanitAssertionUtils {
   }
 
   /**
-   * Assert that XML files in location are similar
+   * Coordinates of a GML position or position list are similar when there are as many and each is within
+   * {@link Precision#EPSILON_6} of the reference's: the last decimal written can differ between Linux and Windows, as a
+   * coordinate transformation can differ in its final bits. Any other difference keeps its outcome
+   *
+   * @param comparison the difference found
+   * @param outcome of the comparison so far
+   * @return similar for coordinates within the tolerance, otherwise the outcome
+   */
+  private static ComparisonResult compareCoordinatesWithinTolerance(Comparison comparison, ComparisonResult outcome) {
+    if (outcome != ComparisonResult.DIFFERENT || comparison.getType() != ComparisonType.TEXT_VALUE) {
+      return outcome;
+    }
+    var parent = comparison.getControlDetails().getTarget().getParentNode();
+    var parentName = parent == null ? "" : parent.getNodeName().substring(parent.getNodeName().indexOf(':') + 1);
+    if (!GML_COORDINATE_ELEMENTS.contains(parentName)) {
+      return outcome;
+    }
+    var reference = String.valueOf(comparison.getControlDetails().getValue()).trim().split("\\s+");
+    var result = String.valueOf(comparison.getTestDetails().getValue()).trim().split("\\s+");
+    if (reference.length != result.length) {
+      return outcome;
+    }
+    try {
+      for (int index = 0; index < reference.length; ++index) {
+        if (!Precision.equal(
+            Double.parseDouble(reference[index]), Double.parseDouble(result[index]), Precision.EPSILON_6)) {
+          return outcome;
+        }
+      }
+    } catch (NumberFormatException e) {
+      return outcome;
+    }
+    return ComparisonResult.SIMILAR;
+  }
+
+  /**
+   * Assert that XML files in location are similar, coordinates within a tolerance as
+   * {@link #compareCoordinatesWithinTolerance(Comparison, ComparisonResult)} says
    * @param file1 result location
    * @param file2 reference location to compare to
    * @throws IOException when error
@@ -72,7 +118,9 @@ public class PlanitAssertionUtils {
     org.hamcrest.MatcherAssert.assertThat(
         /* xml unit functionality comparing the two files */
         FileUtils.parseUtf8FileContentAsString(file1),
-        CompareMatcher.isSimilarTo(FileUtils.parseUtf8FileContentAsString(file2)));
+        CompareMatcher.isSimilarTo(FileUtils.parseUtf8FileContentAsString(file2))
+            .withDifferenceEvaluator(DifferenceEvaluators.chain(
+                DifferenceEvaluators.Default, PlanitAssertionUtils::compareCoordinatesWithinTolerance)));
   }
 
   /**

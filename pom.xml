@@ -66,8 +66,8 @@
 		<dependency>
 		   <groupId>org.xmlunit</groupId>
 		   <artifactId>xmlunit-core</artifactId>
-		   <optional>true</optional>
-		   <scope>test</scope>
+		   <!-- compile, not test: PlanitAssertionUtils in main compares coordinates with its difference evaluators -->
+		   <scope>compile</scope>
 		 </dependency>
 
 		  <dependency>
