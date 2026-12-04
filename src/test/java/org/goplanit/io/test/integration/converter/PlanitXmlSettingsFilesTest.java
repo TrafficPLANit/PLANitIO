@@ -1,12 +1,11 @@
 package org.goplanit.io.test.integration.converter;
 
-import org.goplanit.io.converter.PlanitXmlReaderSettingsFactory;
-import org.goplanit.io.converter.PlanitXmlWriterSettingsFactory;
 import org.goplanit.io.converter.demands.PlanitDemandsReaderSettings;
 import org.goplanit.io.converter.demands.PlanitDemandsWriterFactory;
 import org.goplanit.io.converter.demands.PlanitDemandsWriterSettings;
 import org.goplanit.io.converter.demands.PlanitDiscreteDemandsReaderSettings;
 import org.goplanit.io.converter.demands.PlanitDiscreteDemandsWriterSettings;
+import org.goplanit.io.converter.intermodal.PlanitIntermodalReaderSettings;
 import org.goplanit.io.converter.intermodal.PlanitIntermodalWriterSettings;
 import org.goplanit.io.converter.network.PlanitNetworkReaderFactory;
 import org.goplanit.io.converter.network.PlanitNetworkReaderSettings;
@@ -26,11 +25,12 @@ import org.goplanit.io.converter.zoning.PlanitZoningWriterSettings;
 import org.goplanit.io.test.util.PlanItIOTestHelper;
 import org.goplanit.logging.Logging;
 import org.goplanit.utils.id.IdGenerator;
+import org.goplanit.utils.misc.FileUtils;
 import org.goplanit.utils.settings.SettingsFileContentType;
 import org.goplanit.utils.settings.SettingsSource;
 import org.goplanit.utils.settings.YamlWriteSettingsSupport;
 import org.goplanit.utils.settings.problem.SettingsProblemKind;
-import org.goplanit.utils.test.SettingsFileAssertionUtils;
+import org.goplanit.utils.test.SettingsYamlAssertionUtils;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -109,7 +109,7 @@ public class PlanitXmlSettingsFilesTest {
      * @throws IOException when a file cannot be written or read
      */
     private void assertResetGivesSettingsAsMadeNew(Path folder) throws IOException {
-      SettingsFileAssertionUtils.assertResetGivesSettingsAsMadeNew(
+      SettingsYamlAssertionUtils.assertResetGivesSettingsAsMadeNew(
           fromYaml, reset, everyKeyNotDefaultFile, atDefaults.get(), folder);
     }
   }
@@ -131,54 +131,54 @@ public class PlanitXmlSettingsFilesTest {
   /** the header of writer settings */
   private static final String WRITER_HEADER = "planitIoWriterSettings: 1\n";
 
-  /** prefix of the files of every reader, all taking the same keys and defaults */
+  /**
+   * prefix of the files of every reader, all taking the same keys and defaults, every one of them at the top level, so
+   * one file without a section serves each
+   */
   private static final String READER_FILES = "planit_io_reader";
 
-  /** prefix of the file of every key not at its default, shared by the writers having the keys of every writer only */
-  private static final String WRITER_FILES = "planit_io_writer";
-
   /**
-   * each kind of reader and writer settings with its files, the readers sharing theirs, and the writers with the keys
-   * of every writer only sharing their file of every key not at its default, their default file names differing
+   * each kind of reader and writer settings with its files: the readers sharing theirs, each writer with its own, as
+   * the file name of each sits in the writer's section
    */
   private static final List<SettingsKind<?>> SETTINGS_KINDS = List.of(
-      new SettingsKind<>(PlanitXmlReaderSettingsFactory::createNetworkReaderSettingsFromYaml,
+      new SettingsKind<>(PlanitNetworkReaderSettings::createFromYaml,
           PlanitNetworkReaderSettings::new, PlanitNetworkReaderSettings::reset, READER_FILES, READER_FILES),
-      new SettingsKind<>(PlanitXmlReaderSettingsFactory::createZoningReaderSettingsFromYaml,
+      new SettingsKind<>(PlanitZoningReaderSettings::createFromYaml,
           PlanitZoningReaderSettings::new, PlanitZoningReaderSettings::reset, READER_FILES, READER_FILES),
-      new SettingsKind<>(PlanitXmlReaderSettingsFactory::createDemandsReaderSettingsFromYaml,
+      new SettingsKind<>(PlanitDemandsReaderSettings::createFromYaml,
           PlanitDemandsReaderSettings::new, PlanitDemandsReaderSettings::reset, READER_FILES, READER_FILES),
-      new SettingsKind<>(PlanitXmlReaderSettingsFactory::createDiscreteDemandsReaderSettingsFromYaml,
+      new SettingsKind<>(PlanitDiscreteDemandsReaderSettings::createFromYaml,
           PlanitDiscreteDemandsReaderSettings::new, PlanitDiscreteDemandsReaderSettings::reset, READER_FILES,
           READER_FILES),
-      new SettingsKind<>(PlanitXmlReaderSettingsFactory::createServiceNetworkReaderSettingsFromYaml,
+      new SettingsKind<>(PlanitServiceNetworkReaderSettings::createFromYaml,
           PlanitServiceNetworkReaderSettings::new, PlanitServiceNetworkReaderSettings::reset, READER_FILES,
           READER_FILES),
-      new SettingsKind<>(PlanitXmlReaderSettingsFactory::createRoutedServicesReaderSettingsFromYaml,
+      new SettingsKind<>(PlanitRoutedServicesReaderSettings::createFromYaml,
           PlanitRoutedServicesReaderSettings::new, PlanitRoutedServicesReaderSettings::reset, READER_FILES,
           READER_FILES),
-      new SettingsKind<>(PlanitXmlReaderSettingsFactory::createNetworkPricingReaderSettingsFromYaml,
+      new SettingsKind<>(PlanitNetworkPricingReaderSettings::createFromYaml,
           PlanitNetworkPricingReaderSettings::new, PlanitNetworkPricingReaderSettings::reset, READER_FILES,
           READER_FILES),
-      new SettingsKind<>(PlanitXmlWriterSettingsFactory::createNetworkWriterSettingsFromYaml,
-          PlanitNetworkWriterSettings::new, PlanitNetworkWriterSettings::reset, WRITER_FILES,
+      new SettingsKind<>(PlanitNetworkWriterSettings::createFromYaml,
+          PlanitNetworkWriterSettings::new, PlanitNetworkWriterSettings::reset, "planit_io_network_writer",
           "planit_io_network_writer"),
-      new SettingsKind<>(PlanitXmlWriterSettingsFactory::createServiceNetworkWriterSettingsFromYaml,
-          PlanitServiceNetworkWriterSettings::new, PlanitServiceNetworkWriterSettings::reset, WRITER_FILES,
-          "planit_io_service_network_writer"),
-      new SettingsKind<>(PlanitXmlWriterSettingsFactory::createDiscreteDemandsWriterSettingsFromYaml,
-          PlanitDiscreteDemandsWriterSettings::new, PlanitDiscreteDemandsWriterSettings::reset, WRITER_FILES,
-          "planit_io_discrete_demands_writer"),
-      new SettingsKind<>(PlanitXmlWriterSettingsFactory::createNetworkPricingWriterSettingsFromYaml,
-          PlanitNetworkPricingWriterSettings::new, PlanitNetworkPricingWriterSettings::reset, WRITER_FILES,
-          "planit_io_network_pricing_writer"),
-      new SettingsKind<>(PlanitXmlWriterSettingsFactory::createZoningWriterSettingsFromYaml,
+      new SettingsKind<>(PlanitServiceNetworkWriterSettings::createFromYaml,
+          PlanitServiceNetworkWriterSettings::new, PlanitServiceNetworkWriterSettings::reset,
+          "planit_io_service_network_writer", "planit_io_service_network_writer"),
+      new SettingsKind<>(PlanitDiscreteDemandsWriterSettings::createFromYaml,
+          PlanitDiscreteDemandsWriterSettings::new, PlanitDiscreteDemandsWriterSettings::reset,
+          "planit_io_discrete_demands_writer", "planit_io_discrete_demands_writer"),
+      new SettingsKind<>(PlanitNetworkPricingWriterSettings::createFromYaml,
+          PlanitNetworkPricingWriterSettings::new, PlanitNetworkPricingWriterSettings::reset,
+          "planit_io_network_pricing_writer", "planit_io_network_pricing_writer"),
+      new SettingsKind<>(PlanitZoningWriterSettings::createFromYaml,
           PlanitZoningWriterSettings::new, PlanitZoningWriterSettings::reset, "planit_io_zoning_writer",
           "planit_io_zoning_writer"),
-      new SettingsKind<>(PlanitXmlWriterSettingsFactory::createDemandsWriterSettingsFromYaml,
+      new SettingsKind<>(PlanitDemandsWriterSettings::createFromYaml,
           PlanitDemandsWriterSettings::new, PlanitDemandsWriterSettings::reset, "planit_io_demands_writer",
           "planit_io_demands_writer"),
-      new SettingsKind<>(PlanitXmlWriterSettingsFactory::createRoutedServicesWriterSettingsFromYaml,
+      new SettingsKind<>(PlanitRoutedServicesWriterSettings::createFromYaml,
           PlanitRoutedServicesWriterSettings::new, PlanitRoutedServicesWriterSettings::reset,
           "planit_io_routed_services_writer", "planit_io_routed_services_writer"));
 
@@ -194,9 +194,7 @@ public class PlanitXmlSettingsFilesTest {
    * @throws IOException when the file cannot be written
    */
   private Path writeFile(String relativePath, String text) throws IOException {
-    var file = tempDir.resolve(relativePath);
-    Files.createDirectories(file.getParent());
-    return Files.writeString(file, text);
+    return FileUtils.writeStringCreatingParentDirectories(tempDir.resolve(relativePath), text);
   }
 
   /**
@@ -229,7 +227,7 @@ public class PlanitXmlSettingsFilesTest {
   @Test
   public void fileWrittenAgainBySettingsMadeFromIt() throws IOException {
     for (var kind : SETTINGS_KINDS) {
-      SettingsFileAssertionUtils.assertFileWrittenAgainBySettingsMadeFromIt(
+      SettingsYamlAssertionUtils.assertFileWrittenAgainBySettingsMadeFromIt(
           kind.fromYaml, kind.everyKeyNotDefaultFile, tempDir);
     }
   }
@@ -241,7 +239,7 @@ public class PlanitXmlSettingsFilesTest {
   @Test
   public void fileWrittenBySettingsAtTheirDefaults() throws IOException {
     for (var kind : SETTINGS_KINDS) {
-      SettingsFileAssertionUtils.assertFileWrittenBySettingsAtTheirDefaults(
+      SettingsYamlAssertionUtils.assertFileWrittenBySettingsAtTheirDefaults(
           kind.fromYaml, kind.atDefaults.get(), kind.globalDefaultsFile, tempDir);
     }
   }
@@ -260,40 +258,64 @@ public class PlanitXmlSettingsFilesTest {
   /** A writer's file given to a reader, and a reader's file given to a writer, are one problem each, of its header */
   @Test
   public void readerAndWriterFilesKeptApart() {
-    SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.WRONG_HEADER,
-        () -> PlanitXmlReaderSettingsFactory.createNetworkReaderSettingsFromYaml(
+    SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.WRONG_HEADER,
+        () -> PlanitNetworkReaderSettings.createFromYaml(
             List.of(SettingsSource.ofText(WRITER_HEADER + "fileName: roads.xml\n"))));
 
-    SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.WRONG_HEADER,
-        () -> PlanitXmlWriterSettingsFactory.createNetworkWriterSettingsFromYaml(
+    SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.WRONG_HEADER,
+        () -> PlanitNetworkWriterSettings.createFromYaml(
             List.of(SettingsSource.ofText(READER_HEADER + "syncXmlIdsToIds: true\n"))));
   }
 
   /** Sources stack in order, the last one giving a key winning */
   @Test
   public void stackedReaderFiles() {
-    var settings = PlanitXmlReaderSettingsFactory.createNetworkReaderSettingsFromYaml(List.of(
+    var settings = PlanitNetworkReaderSettings.createFromYaml(List.of(
         SettingsSource.ofText(READER_HEADER + "syncXmlIdsToIds: true\n"),
         SettingsSource.ofText(READER_HEADER + "syncXmlIdsToIds: false\n")));
     assertFalse(settings.isSyncXmlIdsToIds());
   }
 
-  /** A key of another writer, the zoning writer's here, is a problem naming the key for the network writer */
+  /**
+   * A key of another writer, the zoning writer's here, in the network writer's section is a problem naming the key
+   * ("Key of another writer")
+   */
   @Test
   public void keyOfAnotherWriterRefused() {
-    var problem = SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
-        () -> PlanitXmlWriterSettingsFactory.createNetworkWriterSettingsFromYaml(
-            List.of(SettingsSource.ofText(WRITER_HEADER + "removeDanglingZones: false\n"))));
-    assertEquals("removeDanglingZones", problem.getSubject());
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
+        () -> PlanitNetworkWriterSettings.createFromYaml(
+            List.of(SettingsSource.ofText(WRITER_HEADER + "network:\n  removeDanglingZones: false\n"))));
+    assertEquals("network.removeDanglingZones", problem.getSubject());
   }
 
-  /** The zoning writer made from a file of its own takes the keys of every writer and its own */
+  /** The section of another writer is a problem naming the section ("Section of another writer") */
+  @Test
+  public void sectionOfAnotherWriterRefused() {
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
+        () -> PlanitNetworkWriterSettings.createFromYaml(
+            List.of(SettingsSource.ofText(WRITER_HEADER + "zoning:\n  removeDanglingZones: false\n"))));
+    assertEquals("zoning", problem.getSubject());
+  }
+
+  /** A key of a writer's section given at the top level is a problem naming it ("Key of a section at the top level") */
+  @Test
+  public void keyOfASectionAtTheTopLevelRefused() {
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
+        () -> PlanitZoningWriterSettings.createFromYaml(
+            List.of(SettingsSource.ofText(WRITER_HEADER + "fileName: zones.xml\n"))));
+    assertEquals("fileName", problem.getSubject());
+  }
+
+  /**
+   * The zoning writer made from a file of its own takes the keys of every writer at the top level and its own in its
+   * section ("Zoning writer on its own")
+   */
   @Test
   public void zoningWriterOnItsOwn() throws IOException {
     var file = writeFile("run/zoning_writer.yaml",
-        WRITER_HEADER + "outputDirectory: out\nfileName: zones.xml\nremoveDanglingZones: false\n");
+        WRITER_HEADER + "outputDirectory: out\nzoning:\n  fileName: zones.xml\n  removeDanglingZones: false\n");
     var settings =
-        PlanitXmlWriterSettingsFactory.createZoningWriterSettingsFromYaml(List.of(SettingsSource.ofFile(file)));
+        PlanitZoningWriterSettings.createFromYaml(List.of(SettingsSource.ofFile(file)));
 
     assertEquals(tempDir.resolve("run/out"), Path.of(settings.getOutputDirectory()));
     assertEquals("zones.xml", settings.getFileName());
@@ -312,7 +334,7 @@ public class PlanitXmlSettingsFilesTest {
     Files.copy(NETWORK_PRICING_TEST_INPUT.resolve("example").resolve("networkpricing.xml"),
         tempDir.resolve("run/pricing/networkpricing.xml"));
     var file = writeFile("run/pricing_reader.yaml", READER_HEADER + "inputSource: pricing\n");
-    var settings = PlanitXmlReaderSettingsFactory.createNetworkPricingReaderSettingsFromYaml(
+    var settings = PlanitNetworkPricingReaderSettings.createFromYaml(
         List.of(SettingsSource.ofFile(file)));
 
     var network = PlanItIOTestHelper.readNetwork(NETWORK_PRICING_TEST_INPUT.resolve("network"));
@@ -329,10 +351,11 @@ public class PlanitXmlSettingsFilesTest {
   public void intermodalReaderNamingTheFilesOfItsNestedSettings() throws IOException, URISyntaxException {
     writeFile("run/network.yaml", READER_HEADER + "inputSource: planit_osm\n");
     writeFile("run/zoning.yaml", READER_HEADER + "inputSource: planit_gis\n");
-    var file = writeFile("run/intermodal.yaml", READER_HEADER + "network: network.yaml\nzoning: zoning.yaml\n");
+    var file = writeFile("run/intermodal.yaml",
+        READER_HEADER + "intermodal:\n  network: network.yaml\n  zoning: zoning.yaml\n");
 
     var settings =
-        PlanitXmlReaderSettingsFactory.createIntermodalReaderSettingsFromYaml(List.of(SettingsSource.ofFile(file)));
+        PlanitIntermodalReaderSettings.createFromYaml(List.of(SettingsSource.ofFile(file)));
 
     assertEquals(tempDir.resolve("run/planit_osm"),
         Path.of(settings.getNetworkSettings().getInputSource().toURI()));
@@ -341,59 +364,120 @@ public class PlanitXmlSettingsFilesTest {
     assertNull(settings.getRoutedServicesSettings().getInputSource());
   }
 
-  /** A key of nested settings in an intermodal file is a problem naming the key */
+  /**
+   * An intermodal writer file gives the output folder once, at its top level, for every writer, and the network
+   * writer's own keys inline ("Output folder given once, the network inline")
+   */
+  @Test
+  public void outputFolderGivenOnceTheNetworkInline() throws IOException {
+    var file = writeFile("run/intermodal.yaml",
+        WRITER_HEADER + "outputDirectory: out\nintermodal:\n  network:\n    fileName: roads.xml\n");
+
+    var settings =
+        PlanitIntermodalWriterSettings.createFromYaml(List.of(SettingsSource.ofFile(file)));
+
+    assertEquals("roads.xml", settings.getNetworkSettings().getFileName());
+    for (var writerSettings : List.of(settings.getNetworkSettings(), settings.getZoningSettings(),
+        settings.getServiceNetworkSettings(), settings.getRoutedServicesSettings())) {
+      assertEquals(tempDir.resolve("run/out"), Path.of(writerSettings.getOutputDirectory()));
+    }
+  }
+
+  /** A key of a writer's section at the top level of an intermodal file is a problem naming the key */
   @Test
   public void keyOfNestedSettingsInTheIntermodalFileRefused() {
-    var problem = SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
-        () -> PlanitXmlWriterSettingsFactory.createIntermodalWriterSettingsFromYaml(
-            List.of(SettingsSource.ofText(WRITER_HEADER + "outputDirectory: out\n"))));
-    assertEquals("outputDirectory", problem.getSubject());
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
+        () -> PlanitIntermodalWriterSettings.createFromYaml(
+            List.of(SettingsSource.ofText(WRITER_HEADER + "fileName: roads.xml\n"))));
+    assertEquals("fileName", problem.getSubject());
+  }
+
+  /**
+   * A file named outside the intermodal section is a problem naming the key ("File named outside the intermodal
+   * section")
+   */
+  @Test
+  public void fileNamedOutsideTheIntermodalSectionRefused() throws IOException {
+    writeFile("run/network.yaml", READER_HEADER + "inputSource: planit_osm\n");
+    var file = writeFile("run/intermodal.yaml", READER_HEADER + "network: network.yaml\n");
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
+        () -> PlanitIntermodalReaderSettings.createFromYaml(
+            List.of(SettingsSource.ofFile(file))));
+    assertEquals("network", problem.getSubject());
   }
 
   /** A file an intermodal file names that is not there is one problem naming that file, and no settings are made */
   @Test
   public void namedFileMissing() throws IOException {
-    var file = writeFile("run/intermodal.yaml", READER_HEADER + "zoning: not_there.yaml\n");
+    var file = writeFile("run/intermodal.yaml", READER_HEADER + "intermodal:\n  zoning: not_there.yaml\n");
 
-    var problem = SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.FILE_NOT_READ,
-        () -> PlanitXmlReaderSettingsFactory.createIntermodalReaderSettingsFromYaml(
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.FILE_NOT_READ,
+        () -> PlanitIntermodalReaderSettings.createFromYaml(
             List.of(SettingsSource.ofFile(file))));
     assertEquals(SettingsSource.ofFile(tempDir.resolve("run/not_there.yaml")).getDescription(), problem.getSource());
   }
 
   /**
-   * Intermodal writer settings written out write a file naming a file for each of their nested settings, each written
-   * next to it, named after it followed by the key, and read back give the same settings
+   * Intermodal writer settings whose writers share every top level value, written out, write one file: the writers'
+   * own keys inline in its intermodal section, and no file of a writer; read back it gives the same settings
+   * ("Written out")
+   */
+  @Test
+  public void intermodalWriterWrittenOutAsOneFile() throws IOException {
+    var settings = new PlanitIntermodalWriterSettings();
+    settings.getNetworkSettings().setFileName("roads.xml");
+    settings.getZoningSettings().setRemoveDanglingZones(false);
+    var file = tempDir.resolve("run/intermodal.yaml");
+
+    settings.writeToYamlFile(file, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false);
+
+    var lines = Files.readAllLines(file);
+    assertTrue(lines.containsAll(List.of("intermodal:", "  network:", "    fileName: roads.xml", "  zoning:",
+        "    removeDanglingZones: false")));
+    assertFalse(Files.exists(file.resolveSibling("intermodal_network.yaml")));
+    var readBack =
+        PlanitIntermodalWriterSettings.createFromYaml(List.of(SettingsSource.ofFile(file)));
+    assertEquals("roads.xml", readBack.getNetworkSettings().getFileName());
+    assertFalse(readBack.getZoningSettings().isRemoveDanglingZones());
+  }
+
+  /**
+   * Intermodal writer settings whose network writer writes in a folder of its own, written out, write a file whose
+   * intermodal section names a file for each of their nested settings, each written next to it, named after it
+   * followed by the key, and read back give the same settings ("Written out with a file per writer")
    */
   @Test
   public void intermodalWriterWrittenOutWithItsNestedSettings() throws IOException {
     var settings = new PlanitIntermodalWriterSettings();
     settings.getNetworkSettings().setFileName("roads.xml");
+    settings.getNetworkSettings().setOutputDirectory(tempDir.resolve("roads"));
     settings.getZoningSettings().setRemoveDanglingZones(false);
     var file = tempDir.resolve("run/intermodal.yaml");
-    Files.createDirectories(file.getParent());
 
-    settings.writeSettingsFile(file, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false);
+    settings.writeToYamlFile(file, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false);
 
     var lines = Files.readAllLines(file);
+    assertTrue(lines.contains("intermodal:"));
     for (var key : List.of("network", "zoning", "serviceNetwork", "routedServices")) {
       var nestedSettingsFileName = "intermodal_" + key + ".yaml";
-      assertTrue(lines.contains(key + ": " + nestedSettingsFileName), key);
+      assertTrue(lines.contains("  " + key + ": " + nestedSettingsFileName), key);
       assertTrue(Files.exists(file.resolveSibling(nestedSettingsFileName)), key);
     }
     var readBack =
-        PlanitXmlWriterSettingsFactory.createIntermodalWriterSettingsFromYaml(List.of(SettingsSource.ofFile(file)));
+        PlanitIntermodalWriterSettings.createFromYaml(List.of(SettingsSource.ofFile(file)));
     assertEquals("roads.xml", readBack.getNetworkSettings().getFileName());
+    assertEquals(tempDir.resolve("roads"), Path.of(readBack.getNetworkSettings().getOutputDirectory()));
     assertFalse(readBack.getZoningSettings().isRemoveDanglingZones());
   }
 
   /** The service network and routed services writers, made from settings made from their files, keep those settings */
   @Test
   public void serviceWritersMadeFromTheirFiles() {
-    var serviceNetworkSettings = PlanitXmlWriterSettingsFactory.createServiceNetworkWriterSettingsFromYaml(
-        List.of(SettingsSource.ofText(WRITER_HEADER + "fileName: lines.xml\n")));
-    var routedServicesSettings = PlanitXmlWriterSettingsFactory.createRoutedServicesWriterSettingsFromYaml(
-        List.of(SettingsSource.ofText(WRITER_HEADER + "fileName: services.xml\ntripFrequencyTimeUnit: MINUTE\n")));
+    var serviceNetworkSettings = PlanitServiceNetworkWriterSettings.createFromYaml(
+        List.of(SettingsSource.ofText(WRITER_HEADER + "serviceNetwork:\n  fileName: lines.xml\n")));
+    var routedServicesSettings = PlanitRoutedServicesWriterSettings.createFromYaml(
+        List.of(SettingsSource.ofText(
+            WRITER_HEADER + "routedServices:\n  fileName: services.xml\n  tripFrequencyTimeUnit: MINUTE\n")));
 
     assertSame(serviceNetworkSettings, PlanitServiceNetworkWriterFactory.create(serviceNetworkSettings).getSettings());
     assertSame(routedServicesSettings, PlanitRoutedServicesWriterFactory.create(routedServicesSettings).getSettings());
@@ -405,10 +489,11 @@ public class PlanitXmlSettingsFilesTest {
    */
   @Test
   public void zoningAndDemandsWritersMadeFromTheirFiles() {
-    var zoningSettings = PlanitXmlWriterSettingsFactory.createZoningWriterSettingsFromYaml(
-        List.of(SettingsSource.ofText(WRITER_HEADER + "fileName: zones.xml\nremoveDanglingZones: false\n")));
-    var demandsSettings = PlanitXmlWriterSettingsFactory.createDemandsWriterSettingsFromYaml(
-        List.of(SettingsSource.ofText(WRITER_HEADER + "fileName: trips.xml\n")));
+    var zoningSettings = PlanitZoningWriterSettings.createFromYaml(
+        List.of(SettingsSource.ofText(
+            WRITER_HEADER + "zoning:\n  fileName: zones.xml\n  removeDanglingZones: false\n")));
+    var demandsSettings = PlanitDemandsWriterSettings.createFromYaml(
+        List.of(SettingsSource.ofText(WRITER_HEADER + "demands:\n  fileName: trips.xml\n")));
 
     assertSame(zoningSettings, PlanitZoningWriterFactory.create(zoningSettings).getSettings());
     assertSame(demandsSettings, PlanitDemandsWriterFactory.create(demandsSettings).getSettings());
@@ -420,7 +505,7 @@ public class PlanitXmlSettingsFilesTest {
     var settings = new PlanitNetworkReaderSettings();
     settings.setInputDirectory("planit_osm");
 
-    var fromText = PlanitXmlReaderSettingsFactory.createNetworkReaderSettingsFromYaml(
+    var fromText = PlanitNetworkReaderSettings.createFromYaml(
         List.of(SettingsSource.ofText(READER_HEADER + "inputSource: planit_osm\n")));
     assertEquals(Path.of("planit_osm").toAbsolutePath(), Path.of(settings.getInputSource().toURI()));
     assertEquals(Path.of(fromText.getInputSource().toURI()), Path.of(settings.getInputSource().toURI()));

@@ -2,11 +2,17 @@ package org.goplanit.io.converter.zoning;
 
 import org.goplanit.converter.ConverterWriterSettings;
 import org.goplanit.io.converter.PlanitXmlWriterSettings;
+import org.goplanit.io.converter.PlanitXmlWriterSettingsSchema;
+import org.goplanit.utils.exceptions.ProblemsRunTimeException;
 import org.goplanit.utils.misc.LoggingUtils;
+import org.goplanit.utils.settings.SettingsSource;
+import org.goplanit.utils.settings.SettingsYamlLoader;
 import org.goplanit.utils.settings.annotations.SettingsKeyLevel;
 import org.goplanit.utils.settings.annotations.SettingsRead;
 import org.goplanit.utils.settings.annotations.SettingsWrite;
+import org.goplanit.utils.settings.annotations.SettingsSection;
 
+import java.util.List;
 import java.util.logging.Logger;
 
 /**
@@ -15,6 +21,7 @@ import java.util.logging.Logger;
  * @author markr
  *
  */
+@SettingsSection(key = "zoning", level = SettingsKeyLevel.STANDARD, description = "The settings of writing the zoning")
 public class PlanitZoningWriterSettings extends PlanitXmlWriterSettings implements ConverterWriterSettings {
 
   /** logger to use */
@@ -28,6 +35,27 @@ public class PlanitZoningWriterSettings extends PlanitXmlWriterSettings implemen
 
   /** default we remove dangling zones (zones without a connctoid) */
   public static final boolean DEFAULT_REMOVE_DANGLING_ZONES = true;
+
+  /**
+   * Zoning writer settings made from settings files, such as
+   * <pre>
+   * planitIoWriterSettings: 1
+   * outputDirectory: out
+   * zoning:
+   *   fileName: zones.xml
+   * </pre>
+   * <p>
+   * The sources apply in order, a later one winning for a replacing key.
+   * </p>
+   *
+   * @param sources in the order they apply
+   * @return the settings
+   * @throws ProblemsRunTimeException holding every problem found in the sources
+   */
+  public static PlanitZoningWriterSettings createFromYaml(List<SettingsSource> sources) {
+    return new SettingsYamlLoader(PlanitXmlWriterSettingsSchema.SCHEMA, sources)
+        .create(PlanitZoningWriterSettings.class);
+  }
 
   /**
    * Default constructor

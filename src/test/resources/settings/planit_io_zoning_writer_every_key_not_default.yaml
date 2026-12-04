@@ -9,13 +9,9 @@ country: Australia
 destinationCrs: EPSG:28356
 # The folder to write to, relative to this settings file
 outputDirectory: out
-# The name of the file to write, in the output directory, such as roads.xml
-fileName: zones.xml
 # --- uncommon ---
 # The pattern numbers are written with, such as #.###, as Java's DecimalFormat reads it
 decimalFormat: '#0.###'
-# Leave out the zones without a connectoid, logging each one
-removeDanglingZones: false
 # --- rare ---
 # The character between the x and the y of one coordinate, such as a comma
 commaSeparator: ;
@@ -23,3 +19,11 @@ commaSeparator: ;
 decimalSeparator: ','
 # The character between two coordinates of a line or polygon, such as a space
 tupleSeparator: _
+zoning:
+  # The settings of writing the zoning
+  # --- standard ---
+  # The name of the file to write, in the output directory, such as roads.xml
+  fileName: zones.xml
+  # --- uncommon ---
+  # Leave out the zones without a connectoid, logging each one
+  removeDanglingZones: false

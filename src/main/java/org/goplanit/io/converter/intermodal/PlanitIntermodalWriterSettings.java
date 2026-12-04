@@ -1,42 +1,56 @@
 package org.goplanit.io.converter.intermodal;
 
-import org.geotools.api.referencing.crs.CoordinateReferenceSystem;
-import org.goplanit.converter.ConverterWriterSettings;
+import org.goplanit.converter.FileBasedConverterWriterSettings;
+import org.goplanit.converter.intermodal.IntermodalWriterSettings;
 import org.goplanit.io.converter.network.PlanitNetworkWriterSettings;
 import org.goplanit.io.converter.service.PlanitRoutedServicesWriterSettings;
 import org.goplanit.io.converter.service.PlanitServiceNetworkWriterSettings;
 import org.goplanit.io.converter.zoning.PlanitZoningWriterSettings;
-import org.goplanit.io.converter.PlanitXmlWriterSettings;
+import org.goplanit.io.converter.PlanitXmlWriterSettingsSchema;
+import org.goplanit.utils.exceptions.ProblemsRunTimeException;
 import org.goplanit.utils.misc.LoggingUtils;
 import org.goplanit.utils.settings.SettingsSchema;
-import org.goplanit.utils.settings.YamlWriteSettingsSupport;
-import org.goplanit.utils.settings.annotations.DelegatedToSyncedInternalSettingsKeys;
-import org.goplanit.utils.settings.annotations.SettingsFileReference;
+import org.goplanit.utils.settings.SettingsSource;
+import org.goplanit.utils.settings.SettingsYamlLoader;
+import org.goplanit.utils.settings.annotations.NestedSettingsKey;
+import org.goplanit.utils.settings.annotations.SettingsHeader;
 import org.goplanit.utils.settings.annotations.SettingsKeyLevel;
+import org.goplanit.utils.settings.annotations.SettingsSection;
 
+import java.util.List;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 /**
  * Settings for PLANit intermodal writer
  * <p>
- * Its settings file names the settings files of the writers it holds, each relative to it, and holds none of their
- * keys, such as
+ * Its settings file gives, at its top level, the keys every writer it holds shares, such as the output directory,
+ * applied to each of them, and in its section {@code intermodal} each writer's own settings: a settings file relative
+ * to it, the keys of the writer's section, or a list of both stacked in order, a later entry winning, such as
  * </p>
  * <pre>
  * planitIoWriterSettings: 1
- * network: network_writer.yaml
- * zoning: zoning_writer.yaml
+ * outputDirectory: out
+ * country: Australia
+ * intermodal:
+ *   network:
+ *     fileName: roads.xml
+ *   zoning: [zoning_writer.yaml, {fileName: zones.xml}]
  * </pre>
  * <p>
- * Each writer is made from its file as it would be on its own, so a value every writer shares, such as the output
- * directory, is given in each file; a writer whose file is not named keeps its defaults. Written out, it writes its
- * file and one file per writer next to it, named after the key.
+ * A writer no key gives keeps its defaults but for the shared keys. Written out, it writes this one file when every
+ * writer shares the values at the top level, otherwise its file and one file per writer next to it, named after the
+ * key.
  * </p>
  *
  * @author markr
  *
  */
-public class PlanitIntermodalWriterSettings implements ConverterWriterSettings, YamlWriteSettingsSupport {
+@SettingsHeader(key = "planitIoWriterSettings", version = 1)
+@SettingsSection(key = "intermodal", level = SettingsKeyLevel.STANDARD,
+    description = "The settings of the writers held, each a settings file relative to this file, "
+        + "its keys, or a list of both")
+public class PlanitIntermodalWriterSettings extends IntermodalWriterSettings {
 
   private static final Logger LOGGER = Logger.getLogger(PlanitIntermodalWriterSettings.class.getCanonicalName());
 
@@ -51,6 +65,37 @@ public class PlanitIntermodalWriterSettings implements ConverterWriterSettings, 
 
   /** the routed services settings to use */
   protected final PlanitRoutedServicesWriterSettings routedServicesSettings;
+
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  protected Stream<? extends FileBasedConverterWriterSettings> streamNestedSettings() {
+    return Stream.of(getNetworkSettings(), getZoningSettings(), getServiceNetworkSettings(),
+        getRoutedServicesSettings());
+  }
+
+  /**
+   * Intermodal writer settings made from settings files, such as
+   * <pre>
+   * planitIoWriterSettings: 1
+   * outputDirectory: out
+   * intermodal:
+   *   network:
+   *     fileName: roads.xml
+   * </pre>
+   * <p>
+   * The sources apply in order, a later one winning for a replacing key.
+   * </p>
+   *
+   * @param sources in the order they apply
+   * @return the settings
+   * @throws ProblemsRunTimeException holding every problem found in the sources
+   */
+  public static PlanitIntermodalWriterSettings createFromYaml(List<SettingsSource> sources) {
+    return new SettingsYamlLoader(PlanitXmlWriterSettingsSchema.SCHEMA, sources)
+        .create(PlanitIntermodalWriterSettings.class);
+  }
 
   /**
    * Default constructor
@@ -99,30 +144,18 @@ public class PlanitIntermodalWriterSettings implements ConverterWriterSettings, 
    * {@inheritDoc}
    */
   @Override
-  public void reset() {
-    getNetworkSettings().reset();
-    getZoningSettings().reset();
-    getServiceNetworkSettings().reset();
-    getRoutedServicesSettings().reset();
-  }
-
-  /**
-   * {@inheritDoc}
-   */
   public void logSettings(int level) {
     LOGGER.info(LoggingUtils.settingsHeader("PLANit Intermodal Writer Settings"));
-    getNetworkSettings().logSettings(level);
-    getZoningSettings().logSettings(level);
-    getServiceNetworkSettings().logSettings(level);
-    getRoutedServicesSettings().logSettings(level);
+    super.logSettings(level);
   }
 
   /** Collect zoning settings
    * 
    * @return zoning settings
    */
-  @SettingsFileReference(key = "zoning", level = SettingsKeyLevel.STANDARD,
-      description = "The settings file of the zoning writer, relative to this settings file")
+  @NestedSettingsKey(key = "zoning", level = SettingsKeyLevel.STANDARD,
+      description = "The settings of the zoning writer: a settings file relative to this file, "
+          + "its keys, or a list of both")
   public PlanitZoningWriterSettings getZoningSettings() {
     return zoningSettings;
   }
@@ -131,8 +164,9 @@ public class PlanitIntermodalWriterSettings implements ConverterWriterSettings, 
    *
    * @return network settings
    */
-  @SettingsFileReference(key = "network", level = SettingsKeyLevel.STANDARD,
-      description = "The settings file of the network writer, relative to this settings file")
+  @NestedSettingsKey(key = "network", level = SettingsKeyLevel.STANDARD,
+      description = "The settings of the network writer: a settings file relative to this file, "
+          + "its keys, or a list of both")
   public  PlanitNetworkWriterSettings getNetworkSettings() {
     return networkSettings;
   }
@@ -141,8 +175,9 @@ public class PlanitIntermodalWriterSettings implements ConverterWriterSettings, 
    *
    * @return service network settings
    */
-  @SettingsFileReference(key = "serviceNetwork", level = SettingsKeyLevel.UNCOMMON,
-      description = "The settings file of the service network writer, relative to this settings file")
+  @NestedSettingsKey(key = "serviceNetwork", level = SettingsKeyLevel.UNCOMMON,
+      description = "The settings of the service network writer: a settings file relative to this file, "
+          + "its keys, or a list of both")
   public  PlanitServiceNetworkWriterSettings getServiceNetworkSettings() {
     return serviceNetworkSettings;
   }
@@ -151,47 +186,11 @@ public class PlanitIntermodalWriterSettings implements ConverterWriterSettings, 
    *
    * @return routed services settings
    */
-  @SettingsFileReference(key = "routedServices", level = SettingsKeyLevel.UNCOMMON,
-      description = "The settings file of the routed services writer, relative to this settings file")
+  @NestedSettingsKey(key = "routedServices", level = SettingsKeyLevel.UNCOMMON,
+      description = "The settings of the routed services writer: a settings file relative to this file, "
+          + "its keys, or a list of both")
   public  PlanitRoutedServicesWriterSettings getRoutedServicesSettings() {
     return routedServicesSettings;
-  }
-
-  /** Set the outputPathDirectory used on both zoning and (service) network settings
-   *
-   * @param outputDirectory to use
-   */
-  @DelegatedToSyncedInternalSettingsKeys("outputDirectory")
-  public void setOutputDirectory(String outputDirectory) {
-    getZoningSettings().setOutputDirectory(outputDirectory);
-    getNetworkSettings().setOutputDirectory(outputDirectory);
-    getServiceNetworkSettings().setOutputDirectory(outputDirectory);
-    getRoutedServicesSettings().setOutputDirectory(outputDirectory);
-  }
-
-  /** Set country name used on both zoning and (service) network settings
-   * 
-   * @param countryName to use
-   */
-  @DelegatedToSyncedInternalSettingsKeys("country")
-  public void setCountry(String countryName) {
-    getZoningSettings().setCountry(countryName);
-    getNetworkSettings().setCountry(countryName);
-    getServiceNetworkSettings().setCountry(countryName);
-    getRoutedServicesSettings().setCountry(countryName);
-  }
-  
-  /** Set the destination Crs to use (if not set, network's native Crs will be used, unless the user has specified a
-   * specific country for which we have a more appropriate Crs registered) 
-   * 
-   * @param destinationCoordinateReferenceSystem to use
-   */
-  @DelegatedToSyncedInternalSettingsKeys("destinationCrs")
-  public void setDestinationCoordinateReferenceSystem(CoordinateReferenceSystem destinationCoordinateReferenceSystem) {
-    getZoningSettings().setDestinationCoordinateReferenceSystem(destinationCoordinateReferenceSystem);
-    getNetworkSettings().setDestinationCoordinateReferenceSystem(destinationCoordinateReferenceSystem);
-    getServiceNetworkSettings().setDestinationCoordinateReferenceSystem(destinationCoordinateReferenceSystem);
-    getRoutedServicesSettings().setDestinationCoordinateReferenceSystem(destinationCoordinateReferenceSystem);
   }
 
   /**
@@ -199,7 +198,7 @@ public class PlanitIntermodalWriterSettings implements ConverterWriterSettings, 
    */
   @Override
   public SettingsSchema getSettingsSchema() {
-    return PlanitXmlWriterSettings.SCHEMA;
+    return PlanitXmlWriterSettingsSchema.SCHEMA;
   }
 
 }

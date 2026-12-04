@@ -9,13 +9,9 @@ country: Australia
 destinationCrs: EPSG:28356
 # The folder to write to, relative to this settings file
 outputDirectory: out
-# The name of the file to write, in the output directory, such as roads.xml
-fileName: services.xml
 # --- uncommon ---
 # The pattern numbers are written with, such as #.###, as Java's DecimalFormat reads it
 decimalFormat: '#0.###'
-# The time unit trip frequencies are written per: HOUR, MINUTE, SECOND or MILLISECOND
-tripFrequencyTimeUnit: MINUTE
 # --- rare ---
 # The character between the x and the y of one coordinate, such as a comma
 commaSeparator: ;
@@ -23,5 +19,14 @@ commaSeparator: ;
 decimalSeparator: ','
 # The character between two coordinates of a line or polygon, such as a space
 tupleSeparator: _
-# Log each routed service left out for having no trips
-logServicesWithoutTrips: true
+routedServices:
+  # The settings of writing the routed services
+  # --- standard ---
+  # The name of the file to write, in the output directory, such as roads.xml
+  fileName: services.xml
+  # --- uncommon ---
+  # The time unit trip frequencies are written per: HOUR, MINUTE, SECOND or MILLISECOND
+  tripFrequencyTimeUnit: MINUTE
+  # --- rare ---
+  # Log each routed service left out for having no trips
+  logServicesWithoutTrips: true

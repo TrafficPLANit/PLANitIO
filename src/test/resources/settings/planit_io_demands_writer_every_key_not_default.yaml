@@ -9,8 +9,6 @@ country: Australia
 destinationCrs: EPSG:28356
 # The folder to write to, relative to this settings file
 outputDirectory: out
-# The name of the file to write, in the output directory, such as roads.xml
-fileName: trips.xml
 # --- uncommon ---
 # The pattern numbers are written with, such as #.###, as Java's DecimalFormat reads it
 decimalFormat: '#0.###'
@@ -21,7 +19,13 @@ commaSeparator: ;
 decimalSeparator: ','
 # The character between two coordinates of a line or polygon, such as a space
 tupleSeparator: _
-# The text between the values of two destinations in a row of the demand matrix, such as a comma
-destinationSeparator: ;
-# The text between the rows of two origins in the demand matrix, such as a space
-originSeparator: _
+demands:
+  # The settings of writing the demands
+  # --- standard ---
+  # The name of the file to write, in the output directory, such as roads.xml
+  fileName: trips.xml
+  # --- rare ---
+  # The text between the values of two destinations in a row of the demand matrix, such as a comma
+  destinationSeparator: ;
+  # The text between the rows of two origins in the demand matrix, such as a space
+  originSeparator: _

@@ -1,10 +1,17 @@
 package org.goplanit.io.converter.network;
 
+import java.util.List;
 import java.util.logging.Logger;
 
 import org.goplanit.converter.ConverterWriterSettings;
 import org.goplanit.io.converter.PlanitXmlWriterSettings;
+import org.goplanit.io.converter.PlanitXmlWriterSettingsSchema;
+import org.goplanit.utils.exceptions.ProblemsRunTimeException;
 import org.goplanit.utils.misc.LoggingUtils;
+import org.goplanit.utils.settings.SettingsSource;
+import org.goplanit.utils.settings.SettingsYamlLoader;
+import org.goplanit.utils.settings.annotations.SettingsKeyLevel;
+import org.goplanit.utils.settings.annotations.SettingsSection;
 
 /**
  * configurable settings for the PLANit writer
@@ -12,6 +19,8 @@ import org.goplanit.utils.misc.LoggingUtils;
  * @author markr
  *
  */
+@SettingsSection(key = "network", level = SettingsKeyLevel.STANDARD,
+    description = "The settings of writing the network")
 public class PlanitNetworkWriterSettings extends PlanitXmlWriterSettings implements ConverterWriterSettings {
   
   /** the logger */
@@ -21,6 +30,27 @@ public class PlanitNetworkWriterSettings extends PlanitXmlWriterSettings impleme
   /** default network file name to use */
   public static final String DEFAULT_NETWORK_XML = "network.xml";
       
+  /**
+   * Network writer settings made from settings files, such as
+   * <pre>
+   * planitIoWriterSettings: 1
+   * outputDirectory: out
+   * network:
+   *   fileName: roads.xml
+   * </pre>
+   * <p>
+   * The sources apply in order, a later one winning for a replacing key.
+   * </p>
+   *
+   * @param sources in the order they apply
+   * @return the settings
+   * @throws ProblemsRunTimeException holding every problem found in the sources
+   */
+  public static PlanitNetworkWriterSettings createFromYaml(List<SettingsSource> sources) {
+    return new SettingsYamlLoader(PlanitXmlWriterSettingsSchema.SCHEMA, sources)
+        .create(PlanitNetworkWriterSettings.class);
+  }
+
   /**
    * Default constructor
    */

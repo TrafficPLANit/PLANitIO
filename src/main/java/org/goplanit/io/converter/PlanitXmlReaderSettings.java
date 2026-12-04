@@ -10,13 +10,15 @@ import org.goplanit.utils.settings.annotations.SettingsKeyLevel;
 import org.goplanit.utils.settings.annotations.SettingsRead;
 import org.goplanit.utils.settings.annotations.SettingsWrite;
 
+import java.net.URL;
 import java.util.logging.Logger;
 
 /**
  * Settings relevant for a Planit Xml reader
  * <p>
- * Each PLANit reader has a settings file of its own, headed {@code planitIoReaderSettings: 1}, holding every key at
- * the top level, such as
+ * Each PLANit reader has a settings file of its own, headed {@code planitIoReaderSettings: 1}. Every key of a reader
+ * is one every reader shares, declared here, so it sits at the top level and the file has no section of the reader's
+ * type, such as
  * </p>
  * <pre>
  * planitIoReaderSettings: 1
@@ -26,8 +28,8 @@ import java.util.logging.Logger;
  * <p>
  * The input source is a folder holding the PLANit files, where the reader looks for the file of the part it reads, or
  * that one file. The readers' files are apart from the writers', so a step reading PLANit and writing another format
- * uses a whole file for each. {@link PlanitXmlReaderSettingsFactory} makes the settings of each reader from such
- * files.
+ * uses a whole file for each. Each reader's settings class makes its settings from such files, such as
+ * {@code PlanitNetworkReaderSettings.createFromYaml(sources)}, with the schema {@link PlanitXmlReaderSettingsSchema}.
  * </p>
  *
  * @author markr
@@ -51,14 +53,7 @@ public class PlanitXmlReaderSettings extends FileBasedConverterReaderSettings im
   /** flag indicating default for syncing XML ids with internal ids */
   public static final boolean DEFAULT_SYNC_XMLIDS_TO_IDS = false;
 
-  /**
-   * The schema of every PLANit reader settings source: the header of these settings, {@code planitIoReaderSettings: 1},
-   * and every key of a reader at the top level, or, for the intermodal reader, the settings files of the readers it
-   * holds. One schema serves every reader, as they all take the same keys
-   */
-  public static final SettingsSchema SCHEMA = new SettingsSchema(PlanitXmlReaderSettings.class);
 
-  
   /**
    * Default constructor using default file extension and user must set output dir afterwards manually
    */
@@ -117,6 +112,19 @@ public class PlanitXmlReaderSettings extends FileBasedConverterReaderSettings im
     setInputSource(inputDirectory);
   }
 
+  /**
+   * Set the input source, the key described for PLANit and declared here so it sits at the top level of every reader's
+   * settings file
+   *
+   * @param inputSource to read
+   */
+  @Override
+  @SettingsWrite(key = "inputSource", level = SettingsKeyLevel.STANDARD, description = "The folder of the PLANit " +
+      "files to read, or one such file, as a path relative to this settings file or a URL")
+  public void setInputSource(final URL inputSource) {
+    super.setInputSource(inputSource);
+  }
+
   /** the XML extension used to check for within path directory used
    *
    * @return XML file extension used
@@ -161,6 +169,6 @@ public class PlanitXmlReaderSettings extends FileBasedConverterReaderSettings im
    */
   @Override
   public SettingsSchema getSettingsSchema() {
-    return SCHEMA;
+    return PlanitXmlReaderSettingsSchema.SCHEMA;
   }
 }

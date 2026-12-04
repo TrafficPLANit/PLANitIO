@@ -1,7 +1,7 @@
 # The kind of these settings and the version of their keys
 planitIoReaderSettings: 1
 # --- standard ---
-# The file or folder to read, as a path relative to this settings file or a URL
+# The folder of the PLANit files to read, or one such file, as a path relative to this settings file or a URL
 # inputSource:
 # --- uncommon ---
 # Replace the XML ids read with the ids PLANit gives the entities read

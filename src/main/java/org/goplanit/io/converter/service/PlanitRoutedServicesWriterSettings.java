@@ -2,12 +2,18 @@ package org.goplanit.io.converter.service;
 
 import org.goplanit.converter.ConverterWriterSettings;
 import org.goplanit.io.converter.PlanitXmlWriterSettings;
+import org.goplanit.io.converter.PlanitXmlWriterSettingsSchema;
+import org.goplanit.utils.exceptions.ProblemsRunTimeException;
 import org.goplanit.utils.misc.LoggingUtils;
+import org.goplanit.utils.settings.SettingsSource;
+import org.goplanit.utils.settings.SettingsYamlLoader;
 import org.goplanit.utils.settings.annotations.SettingsKeyLevel;
 import org.goplanit.utils.settings.annotations.SettingsRead;
 import org.goplanit.utils.settings.annotations.SettingsWrite;
 import org.goplanit.utils.unit.TimeUnit;
+import org.goplanit.utils.settings.annotations.SettingsSection;
 
+import java.util.List;
 import java.util.logging.Logger;
 
 /**
@@ -16,6 +22,8 @@ import java.util.logging.Logger;
  * @author markr
  *
  */
+@SettingsSection(key = "routedServices", level = SettingsKeyLevel.STANDARD,
+    description = "The settings of writing the routed services")
 public class PlanitRoutedServicesWriterSettings extends PlanitXmlWriterSettings implements ConverterWriterSettings {
 
   /** the logger */
@@ -36,6 +44,27 @@ public class PlanitRoutedServicesWriterSettings extends PlanitXmlWriterSettings 
 
   /** default routed services file name to use */
   public static final String DEFAULT_ROUTED_SERVICES_XML = "routed_services.xml";
+
+  /**
+   * Routed services writer settings made from settings files, such as
+   * <pre>
+   * planitIoWriterSettings: 1
+   * outputDirectory: out
+   * routedServices:
+   *   fileName: services.xml
+   * </pre>
+   * <p>
+   * The sources apply in order, a later one winning for a replacing key.
+   * </p>
+   *
+   * @param sources in the order they apply
+   * @return the settings
+   * @throws ProblemsRunTimeException holding every problem found in the sources
+   */
+  public static PlanitRoutedServicesWriterSettings createFromYaml(List<SettingsSource> sources) {
+    return new SettingsYamlLoader(PlanitXmlWriterSettingsSchema.SCHEMA, sources)
+        .create(PlanitRoutedServicesWriterSettings.class);
+  }
 
   /**
    * Default constructor

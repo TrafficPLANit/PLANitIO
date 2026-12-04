@@ -9,8 +9,6 @@ country: global
 # destinationCrs:
 # The folder to write to, relative to this settings file
 # outputDirectory:
-# The name of the file to write, in the output directory, such as roads.xml
-fileName: network_pricing.xml
 # --- uncommon ---
 # The pattern numbers are written with, such as #.###, as Java's DecimalFormat reads it
 decimalFormat: '#0.00######'
@@ -21,3 +19,8 @@ commaSeparator: ','
 decimalSeparator: .
 # The character between two coordinates of a line or polygon, such as a space
 tupleSeparator: ' '
+networkPricing:
+  # The settings of writing the network pricing
+  # --- standard ---
+  # The name of the file to write, in the output directory, such as roads.xml
+  fileName: network_pricing.xml

@@ -6,13 +6,18 @@ import org.goplanit.io.converter.service.PlanitRoutedServicesReaderSettings;
 import org.goplanit.io.converter.service.PlanitServiceNetworkReader;
 import org.goplanit.io.converter.service.PlanitServiceNetworkReaderSettings;
 import org.goplanit.io.converter.zoning.PlanitZoningReaderSettings;
-import org.goplanit.io.converter.PlanitXmlReaderSettings;
+import org.goplanit.io.converter.PlanitXmlReaderSettingsSchema;
+import org.goplanit.utils.exceptions.ProblemsRunTimeException;
 import org.goplanit.utils.misc.LoggingUtils;
 import org.goplanit.utils.settings.SettingsSchema;
+import org.goplanit.utils.settings.SettingsSource;
+import org.goplanit.utils.settings.SettingsYamlLoader;
 import org.goplanit.utils.settings.YamlWriteSettingsSupport;
 import org.goplanit.utils.settings.annotations.DelegatedToSyncedInternalSettingsKeys;
-import org.goplanit.utils.settings.annotations.SettingsFileReference;
+import org.goplanit.utils.settings.annotations.NestedSettingsKey;
+import org.goplanit.utils.settings.annotations.SettingsHeader;
 import org.goplanit.utils.settings.annotations.SettingsKeyLevel;
+import org.goplanit.utils.settings.annotations.SettingsSection;
 
 import java.util.List;
 import java.util.logging.Logger;
@@ -20,22 +25,29 @@ import java.util.logging.Logger;
 /**
  * Settings of PLANit intermodal reader
  * <p>
- * Its settings file names the settings files of the readers it holds, each relative to it, and holds none of their
- * keys, such as
+ * Its settings file gives, at its top level, the keys every reader it holds shares, applied to each of them, and in
+ * its section {@code intermodal} each reader's own settings: a settings file relative to it, the keys of the reader's
+ * section, or a list of both stacked in order, a later entry winning, such as
  * </p>
  * <pre>
  * planitIoReaderSettings: 1
- * network: network.yaml
- * zoning: zoning.yaml
+ * inputSource: planit
+ * intermodal:
+ *   zoning: zoning.yaml
  * </pre>
  * <p>
- * Each reader is made from its file as it would be on its own, so a zoning reader made on its own reads the same
- * file; a reader whose file is not named keeps its defaults.
+ * where {@code zoning.yaml} can give the zoning reader an input source of its own. A named file is read as it would be
+ * on its own, so a zoning reader made on its own reads the same file; a reader no key gives keeps its defaults but for
+ * the shared keys.
  * </p>
  *
  * @author markr
  *
  */
+@SettingsHeader(key = "planitIoReaderSettings", version = 1)
+@SettingsSection(key = "intermodal", level = SettingsKeyLevel.STANDARD,
+    description = "The settings of the readers held, each a settings file relative to this file, "
+        + "its keys, or a list of both")
 public class PlanitIntermodalReaderSettings implements ConverterReaderSettings, YamlWriteSettingsSupport {
 
   private static final Logger LOGGER = Logger.getLogger(PlanitIntermodalReaderSettings.class.getCanonicalName());
@@ -51,6 +63,27 @@ public class PlanitIntermodalReaderSettings implements ConverterReaderSettings, 
 
   /** the service settings to use, only relevant when reading with services */
   protected final PlanitRoutedServicesReaderSettings routedServicesSettings;
+
+  /**
+   * Intermodal reader settings made from settings files, such as
+   * <pre>
+   * planitIoReaderSettings: 1
+   * inputSource: sydney
+   * intermodal:
+   *   network: network_reader.yaml
+   * </pre>
+   * <p>
+   * The sources apply in order, a later one winning for a replacing key.
+   * </p>
+   *
+   * @param sources in the order they apply
+   * @return the settings
+   * @throws ProblemsRunTimeException holding every problem found in the sources
+   */
+  public static PlanitIntermodalReaderSettings createFromYaml(List<SettingsSource> sources) {
+    return new SettingsYamlLoader(PlanitXmlReaderSettingsSchema.SCHEMA, sources)
+        .create(PlanitIntermodalReaderSettings.class);
+  }
 
   /**
    * Default constructor
@@ -146,8 +179,9 @@ public class PlanitIntermodalReaderSettings implements ConverterReaderSettings, 
   /** provide access to the network reader settings
    * @return network reader settings
    */
-  @SettingsFileReference(key = "network", level = SettingsKeyLevel.STANDARD,
-      description = "The settings file of the network reader, relative to this settings file")
+  @NestedSettingsKey(key = "network", level = SettingsKeyLevel.STANDARD,
+      description = "The settings of the network reader: a settings file relative to this file, "
+          + "its keys, or a list of both")
   public PlanitNetworkReaderSettings getNetworkSettings() {
     return networkSettings;
   }
@@ -155,8 +189,9 @@ public class PlanitIntermodalReaderSettings implements ConverterReaderSettings, 
   /** provide access to the zoning reader settings
    * @return zoning reader settings
    */
-  @SettingsFileReference(key = "zoning", level = SettingsKeyLevel.STANDARD,
-      description = "The settings file of the zoning reader, relative to this settings file")
+  @NestedSettingsKey(key = "zoning", level = SettingsKeyLevel.STANDARD,
+      description = "The settings of the zoning reader: a settings file relative to this file, "
+          + "its keys, or a list of both")
   public PlanitZoningReaderSettings getZoningSettings() {
     return zoningSettings;
   }
@@ -164,8 +199,9 @@ public class PlanitIntermodalReaderSettings implements ConverterReaderSettings, 
   /** provide access to the routed services settings
    * @return routed services settings
    */
-  @SettingsFileReference(key = "routedServices", level = SettingsKeyLevel.UNCOMMON,
-      description = "The settings file of the routed services reader, relative to this settings file")
+  @NestedSettingsKey(key = "routedServices", level = SettingsKeyLevel.UNCOMMON,
+      description = "The settings of the routed services reader: a settings file relative to this file, "
+          + "its keys, or a list of both")
   public PlanitRoutedServicesReaderSettings getRoutedServicesSettings() {
     return routedServicesSettings;
   }
@@ -173,8 +209,9 @@ public class PlanitIntermodalReaderSettings implements ConverterReaderSettings, 
   /** provide access to the servicesNetworkSettings
    * @return servicesNetworkSettings
    */
-  @SettingsFileReference(key = "serviceNetwork", level = SettingsKeyLevel.UNCOMMON,
-      description = "The settings file of the service network reader, relative to this settings file")
+  @NestedSettingsKey(key = "serviceNetwork", level = SettingsKeyLevel.UNCOMMON,
+      description = "The settings of the service network reader: a settings file relative to this file, "
+          + "its keys, or a list of both")
   public PlanitServiceNetworkReaderSettings getServiceNetworkSettings() {
     return serviceNetworkSettings;
   }
@@ -196,7 +233,7 @@ public class PlanitIntermodalReaderSettings implements ConverterReaderSettings, 
    */
   @Override
   public SettingsSchema getSettingsSchema() {
-    return PlanitXmlReaderSettings.SCHEMA;
+    return PlanitXmlReaderSettingsSchema.SCHEMA;
   }
 
 }

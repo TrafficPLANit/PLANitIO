@@ -9,8 +9,6 @@ import java.util.logging.Logger;
 
 import org.goplanit.converter.intermodal.IntermodalConverterFactory;
 import org.goplanit.demands.Demands;
-import org.goplanit.io.converter.PlanitXmlReaderSettingsFactory;
-import org.goplanit.io.converter.PlanitXmlWriterSettingsFactory;
 import org.goplanit.io.converter.intermodal.PlanitIntermodalReaderFactory;
 import org.goplanit.io.converter.intermodal.PlanitIntermodalReaderSettings;
 import org.goplanit.io.converter.intermodal.PlanitIntermodalWriterFactory;
@@ -33,6 +31,7 @@ import org.goplanit.utils.zoning.connectoid.ConnectoidAccessZoneEntry;
 import org.goplanit.utils.settings.SettingsSource;
 import org.goplanit.utils.zoning.connectoid.ZoneConnectoidType;
 import org.goplanit.zoning.Zoning;
+import org.hamcrest.CoreMatchers;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.xmlunit.builder.Input;
 import org.xmlunit.matchers.CompareMatcher;
+import org.xmlunit.matchers.EvaluateXPathMatcher;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -268,17 +268,22 @@ public class IntermodalTest {
       assertTrue(line1X.getTripInfo().hasScheduleBasedTrips());
       assertEquals(1, line1X.getTripInfo().getScheduleBasedTrips().size());
       assertEquals(1, line1X.getTripInfo().getScheduleBasedTrips().getFirst().getRelativeLegTimingsSize());
-      assertEquals(LocalTime.of(0,2,0), line1X.getTripInfo().getScheduleBasedTrips().getFirst().getRelativeLegTiming(0).getDwellTime());
-      assertEquals(LocalTime.of(0,3,0), line1X.getTripInfo().getScheduleBasedTrips().getFirst().getRelativeLegTiming(0).getDuration());
-      assertEquals(serviceLayer.getLegSegments().getByXmlId("lsX"), line1X.getTripInfo().getScheduleBasedTrips().getFirst().getRelativeLegTiming(0).getParentLegSegment());
+      assertEquals(LocalTime.of(0,2,0),
+          line1X.getTripInfo().getScheduleBasedTrips().getFirst().getRelativeLegTiming(0).getDwellTime());
+      assertEquals(LocalTime.of(0,3,0),
+          line1X.getTripInfo().getScheduleBasedTrips().getFirst().getRelativeLegTiming(0).getDuration());
+      assertEquals(serviceLayer.getLegSegments().getByXmlId("lsX"),
+          line1X.getTripInfo().getScheduleBasedTrips().getFirst().getRelativeLegTiming(0).getParentLegSegment());
       assertEquals(3, line1X.getTripInfo().getScheduleBasedTrips().getFirst().getDepartures().size());
-      assertEquals(ExtendedLocalTime.of("08:00:00"), line1X.getTripInfo().getScheduleBasedTrips().getFirst().getDepartures().getFirst().getDepartureTime());
+      assertEquals(ExtendedLocalTime.of("08:00:00"),
+          line1X.getTripInfo().getScheduleBasedTrips().getFirst().getDepartures().getFirst().getDepartureTime());
       /* frequency trip */
       var line1 = busServices.firstMatch(rs -> rs.getName().equals("line_1"));
       assertTrue(line1.getTripInfo().hasFrequencyBasedTrips());
       assertFalse(line1.getTripInfo().hasScheduleBasedTrips());
       assertEquals(1, line1.getTripInfo().getFrequencyBasedTrips().size());
-      assertEquals(3.0, line1.getTripInfo().getFrequencyBasedTrips().getFirst().getFrequencyPerHour(), Precision.EPSILON_6);
+      assertEquals(3.0,
+          line1.getTripInfo().getFrequencyBasedTrips().getFirst().getFrequencyPerHour(), Precision.EPSILON_6);
       assertEquals(2, line1.getTripInfo().getFrequencyBasedTrips().getFirst().getNumberOfLegSegments());
       assertEquals("ls1", line1.getTripInfo().getFrequencyBasedTrips().getFirst().getFirstLegSegment().getXmlId());
       assertEquals("ls2", line1.getTripInfo().getFrequencyBasedTrips().getFirst().getLastLegSegment().getXmlId());
@@ -310,21 +315,25 @@ public class IntermodalTest {
     Files.writeString(tempDir.resolve("planit_input.yaml"),
         readerHeader + "inputSource: " + caseFolder.resolve("macroscopicinput.xml") + "\n");
     final Path readerFile = Files.writeString(tempDir.resolve("intermodal_reader.yaml"), readerHeader +
-        "network: planit_input.yaml\nzoning: planit_input.yaml\nserviceNetwork: planit_input.yaml\n" +
-        "routedServices: planit_input.yaml\n");
+        "intermodal:\n  network: planit_input.yaml\n  zoning: planit_input.yaml\n" +
+        "  serviceNetwork: planit_input.yaml\n  routedServices: planit_input.yaml\n");
 
     final String writerHeader = "planitIoWriterSettings: 1\noutputDirectory: from_files\ncountry: Australia\n";
-    Files.writeString(tempDir.resolve("network_writer.yaml"), writerHeader + "fileName: network.xml\n");
-    Files.writeString(tempDir.resolve("zoning_writer.yaml"), writerHeader + "fileName: zoning.xml\n");
-    Files.writeString(tempDir.resolve("service_network_writer.yaml"), writerHeader + "fileName: service_network.xml\n");
-    Files.writeString(tempDir.resolve("routed_services_writer.yaml"), writerHeader + "fileName: routed_services.xml\n");
+    Files.writeString(tempDir.resolve("network_writer.yaml"), writerHeader + "network:\n  fileName: network.xml\n");
+    Files.writeString(tempDir.resolve("zoning_writer.yaml"), writerHeader + "zoning:\n  fileName: zoning.xml\n");
+    Files.writeString(tempDir.resolve("service_network_writer.yaml"),
+        writerHeader + "serviceNetwork:\n  fileName: service_network.xml\n");
+    Files.writeString(tempDir.resolve("routed_services_writer.yaml"),
+        writerHeader + "routedServices:\n  fileName: routed_services.xml\n");
     final Path writerFile = Files.writeString(tempDir.resolve("intermodal_writer.yaml"),
-        "planitIoWriterSettings: 1\nnetwork: network_writer.yaml\nzoning: zoning_writer.yaml\n" +
-            "serviceNetwork: service_network_writer.yaml\nroutedServices: routed_services_writer.yaml\n");
+        "planitIoWriterSettings: 1\nintermodal:\n  network: network_writer.yaml\n  zoning: zoning_writer.yaml\n" +
+            "  serviceNetwork: service_network_writer.yaml\n  routedServices: routed_services_writer.yaml\n");
 
     convertWithServices(
-        PlanitXmlReaderSettingsFactory.createIntermodalReaderSettingsFromYaml(List.of(SettingsSource.ofFile(readerFile))),
-        PlanitXmlWriterSettingsFactory.createIntermodalWriterSettingsFromYaml(List.of(SettingsSource.ofFile(writerFile))));
+        PlanitIntermodalReaderSettings.createFromYaml(
+            List.of(SettingsSource.ofFile(readerFile))),
+        PlanitIntermodalWriterSettings.createFromYaml(
+            List.of(SettingsSource.ofFile(writerFile))));
 
     for (var fileName : FILES_WRITTEN_WITH_SERVICES) {
       org.hamcrest.MatcherAssert.assertThat(fileName, Input.fromFile(fromFiles.resolve(fileName).toString()),
@@ -350,6 +359,25 @@ public class IntermodalTest {
     assertTrue(Files.exists(output.resolve("services.xml")));
     assertFalse(Files.exists(output.resolve("service_network.xml")));
     assertFalse(Files.exists(output.resolve("routed_services.xml")));
+  }
+
+  /**
+   * The routed services writer writes the description of each service that has one: here both bus lines of the input
+   */
+  @Test
+  public void test_intermodal_writer_writes_service_descriptions() throws IOException, PlanItException {
+    final Path caseFolder = Path.of(intermodalTestCasePath.toString(), "minimal_input_with_services").toAbsolutePath();
+    final Path output = Files.createDirectories(tempDir.resolve("output"));
+
+    convertWithServices(new PlanitIntermodalReaderSettings(caseFolder.toString()),
+        new PlanitIntermodalWriterSettings(output.toString(), CountryNames.AUSTRALIA));
+
+    org.hamcrest.MatcherAssert.assertThat(Input.fromFile(output.resolve("routed_services.xml").toString()),
+        EvaluateXPathMatcher.hasXPath(
+            "//*[local-name()='service'][*[local-name()='name']='line_1']/*[local-name()='servicedescription']",
+            CoreMatchers.equalTo("bus line running from the city to the beach directly")));
+    org.hamcrest.MatcherAssert.assertThat(Input.fromFile(output.resolve("routed_services.xml").toString()),
+        EvaluateXPathMatcher.hasXPath("count(//*[local-name()='servicedescription'])", CoreMatchers.equalTo("2")));
   }
 }
   

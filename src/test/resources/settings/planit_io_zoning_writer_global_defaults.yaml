@@ -9,13 +9,9 @@ country: global
 # destinationCrs:
 # The folder to write to, relative to this settings file
 # outputDirectory:
-# The name of the file to write, in the output directory, such as roads.xml
-fileName: zoning.xml
 # --- uncommon ---
 # The pattern numbers are written with, such as #.###, as Java's DecimalFormat reads it
 decimalFormat: '#0.00######'
-# Leave out the zones without a connectoid, logging each one
-removeDanglingZones: true
 # --- rare ---
 # The character between the x and the y of one coordinate, such as a comma
 commaSeparator: ','
@@ -23,3 +19,11 @@ commaSeparator: ','
 decimalSeparator: .
 # The character between two coordinates of a line or polygon, such as a space
 tupleSeparator: ' '
+zoning:
+  # The settings of writing the zoning
+  # --- standard ---
+  # The name of the file to write, in the output directory, such as roads.xml
+  fileName: zoning.xml
+  # --- uncommon ---
+  # Leave out the zones without a connectoid, logging each one
+  removeDanglingZones: true

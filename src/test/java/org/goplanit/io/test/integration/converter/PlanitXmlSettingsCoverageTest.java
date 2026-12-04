@@ -1,5 +1,7 @@
 package org.goplanit.io.test.integration.converter;
 
+import org.goplanit.io.converter.PlanitXmlReaderSettingsSchema;
+import org.goplanit.io.converter.PlanitXmlWriterSettingsSchema;
 import org.goplanit.io.converter.demands.PlanitDemandsReaderSettings;
 import org.goplanit.io.converter.demands.PlanitDemandsWriterSettings;
 import org.goplanit.io.converter.demands.PlanitDiscreteDemandsReaderSettings;
@@ -59,5 +61,12 @@ public class PlanitXmlSettingsCoverageTest {
   @Test
   public void everyCoveringKeyExists() {
     assertEquals(List.of(), COVERAGE.findUnknownCoveringKeys());
+  }
+
+  /** Every settings class filling a section of the reader's or writer's files is made from them through its class */
+  @Test
+  public void everySettingsClassFillingASectionHasCreateFromYaml() {
+    assertEquals(List.of(), COVERAGE.findSettingsClassesWithoutCreateFromYaml(PlanitXmlReaderSettingsSchema.SCHEMA,
+        PlanitXmlWriterSettingsSchema.SCHEMA));
   }
 }

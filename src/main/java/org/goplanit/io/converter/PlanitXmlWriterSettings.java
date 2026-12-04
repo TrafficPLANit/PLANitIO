@@ -1,8 +1,10 @@
 package org.goplanit.io.converter;
 
+import java.nio.file.Path;
 import java.text.DecimalFormat;
 import java.util.logging.Logger;
 
+import org.geotools.api.referencing.crs.CoordinateReferenceSystem;
 import org.goplanit.converter.FileBasedConverterWriterSettings;
 import org.goplanit.converter.SingleFileBasedConverterWriterSettings;
 import org.goplanit.utils.math.Precision;
@@ -18,26 +20,31 @@ import org.goplanit.utils.settings.annotations.SettingsWrite;
 /**
  * Settings relevant for persisting Planit Xml output
  * <p>
- * Each PLANit writer has a settings file of its own, headed {@code planitIoWriterSettings: 1}, holding every key at
- * the top level, those of every writer and its own, such as
+ * Each PLANit writer has a settings file of its own, headed {@code planitIoWriterSettings: 1}, holding the keys every
+ * writer shares at the top level, declared here, and its own keys, its file name among them, in the section of its
+ * type, such as
  * </p>
  * <pre>
  * planitIoWriterSettings: 1
  * outputDirectory: out
  * country: Australia
  * destinationCrs: EPSG:28356
- * fileName: roads.xml
+ * network:
+ *   fileName: roads.xml
  * </pre>
  * <p>
- * The writers' files are apart from the readers', so a step reading another format and writing PLANit uses a whole
- * file for each. {@link PlanitXmlWriterSettingsFactory} makes the settings of each writer from such files.
+ * A file holding the shared keys only serves every writer. The writers' files are apart from the readers', so a step
+ * reading another format and writing PLANit uses a whole file for each. Each writer's settings class makes its
+ * settings from such files, such as {@code PlanitNetworkWriterSettings.createFromYaml(sources)}, with the schema
+ * {@link PlanitXmlWriterSettingsSchema}.
  * </p>
  *
  * @author markr
  *
  */
 @SettingsHeader(key = "planitIoWriterSettings", version = 1)
-public class PlanitXmlWriterSettings extends SingleFileBasedConverterWriterSettings implements YamlWriteSettingsSupport {
+public class PlanitXmlWriterSettings extends SingleFileBasedConverterWriterSettings
+    implements YamlWriteSettingsSupport {
   
   /** logger to use */
   private static final Logger LOGGER = Logger.getLogger(PlanitXmlWriterSettings.class.getCanonicalName());
@@ -65,13 +72,6 @@ public class PlanitXmlWriterSettings extends SingleFileBasedConverterWriterSetti
     /* other settings are not always mandatory */
     return super.validate();
   }
-
-  /**
-   * The schema of every PLANit writer settings source: the header of these settings, {@code planitIoWriterSettings: 1},
-   * and every key of a writer at the top level, or, for the intermodal writer, the settings files of the writers it
-   * holds. One schema serves every writer, each file taking the keys of its own writer
-   */
-  public static final SettingsSchema SCHEMA = new SettingsSchema(PlanitXmlWriterSettings.class);
 
   /**
    * Default constructor
@@ -213,11 +213,48 @@ public class PlanitXmlWriterSettings extends SingleFileBasedConverterWriterSetti
   }
 
   /**
+   * Set the folder to write to, declared here so it sits at the top level of every writer's settings file
+   *
+   * @param outputDirectory to use
+   */
+  @Override
+  @SettingsWrite(key = "outputDirectory", level = SettingsKeyLevel.STANDARD,
+      description = FileBasedConverterWriterSettings.OUTPUT_DIRECTORY_DESCRIPTION)
+  public void setOutputDirectory(Path outputDirectory) {
+    super.setOutputDirectory(outputDirectory);
+  }
+
+  /**
+   * Set the country written for, declared here so it sits at the top level of every writer's settings file
+   *
+   * @param countryName to use
+   */
+  @Override
+  @SettingsWrite(key = "country", level = SettingsKeyLevel.STANDARD,
+      description = FileBasedConverterWriterSettings.COUNTRY_DESCRIPTION)
+  public void setCountry(String countryName) {
+    super.setCountry(countryName);
+  }
+
+  /**
+   * Set the coordinate reference system to write in, declared here so it sits at the top level of every writer's
+   * settings file
+   *
+   * @param destinationCoordinateReferenceSystem to use
+   */
+  @Override
+  @SettingsWrite(key = "destinationCrs", level = SettingsKeyLevel.STANDARD,
+      description = FileBasedConverterWriterSettings.DESTINATION_CRS_DESCRIPTION)
+  public void setDestinationCoordinateReferenceSystem(CoordinateReferenceSystem destinationCoordinateReferenceSystem) {
+    super.setDestinationCoordinateReferenceSystem(destinationCoordinateReferenceSystem);
+  }
+
+  /**
    * {@inheritDoc}
    */
   @Override
   public SettingsSchema getSettingsSchema() {
-    return SCHEMA;
+    return PlanitXmlWriterSettingsSchema.SCHEMA;
   }
 
 }

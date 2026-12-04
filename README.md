@@ -6,6 +6,53 @@ PLANit IO project which uses XML input and generates XML and CSV output. this re
 
 For more information on PLANit such as the user the manual, licensing, installation, getting started, reference documentation, and more, please visit [www.goPLANit.org](http://www.goplanit.org)
 
+## Settings files
+
+The PLANit readers' and writers' settings can be made from YAML settings files.
+How the files, their keys and the annotations behind them work is explained in the
+[PLANitUtils technical readme](https://github.com/TrafficPLANit/PLANitUtils/blob/develop/technical_readme.md).
+
+A minimal file:
+
+```yaml
+planitIoReaderSettings: 1
+inputSource: sydney
+```
+
+made into settings and used with
+
+```java
+// inputSource: the folder of the PLANit files to read
+var settings = PlanitNetworkReaderSettings.createFromYaml(
+    List.of(SettingsSource.ofFile(Path.of("planit_reader.yaml"))));
+var reader = PlanitNetworkReaderFactory.create(settings);
+```
+
+A relative path in a file is read against the folder of that file. The list can hold several files, applied in
+order, so a later file changes what an earlier one set.
+
+Every key with its description and default, a starting point for a file of your own, is written by
+
+```java
+new PlanitNetworkWriterSettings().writeToYamlFile(Path.of("planit_network_writer.yaml"),
+    SettingsFileContentType.ALL_KEYS, true, true);
+```
+
+with any of these settings classes:
+
+| Reads or writes | Reader settings (`planitIoReaderSettings`) | Writer settings (`planitIoWriterSettings`) |
+|---|---|---|
+| network | `PlanitNetworkReaderSettings` | `PlanitNetworkWriterSettings` |
+| zoning | `PlanitZoningReaderSettings` | `PlanitZoningWriterSettings` |
+| service network | `PlanitServiceNetworkReaderSettings` | `PlanitServiceNetworkWriterSettings` |
+| routed services | `PlanitRoutedServicesReaderSettings` | `PlanitRoutedServicesWriterSettings` |
+| demands | `PlanitDemandsReaderSettings` | `PlanitDemandsWriterSettings` |
+| discrete demands | `PlanitDiscreteDemandsReaderSettings` | `PlanitDiscreteDemandsWriterSettings` |
+| network pricing | `PlanitNetworkPricingReaderSettings` | `PlanitNetworkPricingWriterSettings` |
+| all of the above | `PlanitIntermodalReaderSettings` | `PlanitIntermodalWriterSettings` |
+
+Keys without a default, such as `inputSource`, are written commented out, to fill in.
+
 ## Development
 
 ### Maven build
