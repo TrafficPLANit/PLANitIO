@@ -14,6 +14,7 @@ import org.goplanit.utils.geo.PlanitJtsUtils;
 import org.goplanit.utils.id.IdMapperType;
 import org.goplanit.converter.idmapping.ZoningIdMapper;
 import org.goplanit.converter.zoning.ZoningWriter;
+import org.goplanit.io.converter.network.ModeXmlUtils;
 import org.goplanit.io.converter.network.UnTypedPlanitCrsWriterImpl;
 import org.goplanit.io.xml.util.PlanitSchema;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
@@ -109,9 +110,7 @@ public class PlanitZoningWriter extends UnTypedPlanitCrsWriterImpl<Zoning> imple
     String csvModeIdString = null;
     /* explicitly allowed modes for zone */
     if (accessModes != null && !accessModes.isEmpty()) {
-      csvModeIdString =
-          accessModes.stream().map(modeIdMapper::apply).sorted().collect(
-              Collectors.joining(String.valueOf(CharacterUtils.COMMA)));
+      csvModeIdString = ModeXmlUtils.getXmlModeReferences(accessModes, modeIdMapper);
     }
     return csvModeIdString;
   }
@@ -320,18 +319,19 @@ public class PlanitZoningWriter extends UnTypedPlanitCrsWriterImpl<Zoning> imple
     
     /* transfer zone access */   
     var xmlTransferZoneAccess = xmlIntermodal.getValue().getTransferzoneaccess();
-    xmlTransferZoneAccess.setNetworkRef(referenceNetwork.getXmlId());
+    var networkIdMappers = getComponentIdMappers().getNetworkIdMappers();
+    xmlTransferZoneAccess.setNetworkRef(networkIdMappers.getNetworkIdMapper().apply(referenceNetwork));
     // currently we support only a single layer, so check for that
     if(referenceNetwork.getTransportLayers().size() > 1){
-      throw new PlanItRunTimeException("PLANit zoning writer does not yet support more than a single network layer to" +
-          "attach transfer connectoids to");
+      throw new PlanItRunTimeException("PLANit zoning writer does not yet support more than a single network layer " +
+          "to attach transfer connectoids to");
     }
     var referenceLayer = referenceNetwork.getTransportLayers().getFirst();
     if(referenceLayer == null){
       throw new PlanItRunTimeException("PLANit zoning writer has no reference network layer to use for transfer " +
           "connectoids, this should not happen");
     }
-    xmlTransferZoneAccess.setNetworkLayerRef(referenceNetwork.getTransportLayers().getFirst().getXmlId());
+    xmlTransferZoneAccess.setNetworkLayerRef(networkIdMappers.getNetworkLayerIdMapper().apply(referenceLayer));
 
     zoning.getTransferConnectoids().streamSortedBy(
         getPrimaryIdMapper().getConnectoidIdMapper()).forEach(transferConnectoid -> {
@@ -343,7 +343,8 @@ public class PlanitZoningWriter extends UnTypedPlanitCrsWriterImpl<Zoning> imple
       }
       if(transferConnectoid.hasAccessZoneEntries(PT_VEHICLE_STOP) &&
           !transferConnectoid.hasAccessLinkSegments(PT_VEHICLE_STOP)) {
-        LOGGER.warning(String.format("DISCARD: transfer connectoid %s (id:%d) has no access link segment for PT_VEHICLE_STOP",
+        LOGGER.warning(String.format(
+            "DISCARD: transfer connectoid %s (id:%d) has no access link segment for PT_VEHICLE_STOP",
             transferConnectoid.getXmlId(), transferConnectoid.getId()));
         return;
       }
@@ -753,7 +754,7 @@ public class PlanitZoningWriter extends UnTypedPlanitCrsWriterImpl<Zoning> imple
     PlanItRunTimeException.throwIfNull(getSettings().getOutputDirectory(),
         "No output directory set for writing PLANit network");
     PlanItRunTimeException.throwIfNull(getSettings().getFileName(),
-        "No file name set for writing PLANit network");
+        "No file name set for writing PLANit zoning");
     PlanItRunTimeException.throwIfNull(getReferenceNetwork(),
         "No reference network set for writing PLANit zoning");
 

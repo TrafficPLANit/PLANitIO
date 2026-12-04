@@ -33,6 +33,17 @@ public class PlanitSchema {
     return ApplicationProperties.getVersion().replace('.', '_');
   }
 
+  /**
+   * The URI of an xsd schema of the given schema version on goplanit.org, where development versions are published
+   *
+   * @param xsdFileName of the schema
+   * @param schemaVersion of the schema, such as v2
+   * @return the URI
+   */
+  private static String createDevelopmentSchemaUri(String xsdFileName, String schemaVersion) {
+    return XSD_SCHEMA_URI_DEVELOPMENT_GENERIC + schemaVersion + "/" + xsdFileName;
+  }
+
   /** latest known version from PLANitXml */
   public static final String LATEST_SCHEMA_VERSION = XsdLatestVersion.VERSION;
 
@@ -72,21 +83,29 @@ public class PlanitSchema {
    */
   public static final String RESOURCES_RELEASE_GENERIC = "planitmanual.github.io/version/";
     
-  /** the schema URI location of planit macroscopic network input during development **/
+  /** the schema URI location of planit macroscopic network input during development, of the latest schema version **/
   public static final String MACROSCOPIC_NETWORK_XSD_SCHEMA_URI_DEV =
-      XSD_SCHEMA_URI_DEVELOPMENT_GENERIC+MACROSCOPIC_NETWORK_XSD;
-  
-  /** the schema URI location of planit macroscopic zoning input during development **/
-  public static final String MACROSCOPIC_ZONING_XSD_SCHEMA_URI_DEV =
-      XSD_SCHEMA_URI_DEVELOPMENT_GENERIC+MACROSCOPIC_ZONING_XSD;
-  
-  /** the schema URI location of planit macroscopic demand input during development **/
-  public static final String MACROSCOPIC_DEMAND_XSD_SCHEMA_URI_DEV =
-      XSD_SCHEMA_URI_DEVELOPMENT_GENERIC+ MACROSCOPIC_DEMAND_XSD;
+      createDevelopmentSchemaUri(MACROSCOPIC_NETWORK_XSD, LATEST_SCHEMA_VERSION);
 
-  /** the schema URI location of planit discrete demand input during development **/
+  /** the schema URI location of planit macroscopic zoning input during development, of the latest schema version **/
+  public static final String MACROSCOPIC_ZONING_XSD_SCHEMA_URI_DEV =
+      createDevelopmentSchemaUri(MACROSCOPIC_ZONING_XSD, LATEST_SCHEMA_VERSION);
+
+  /** the schema URI location of planit macroscopic demand input during development, of the latest schema version **/
+  public static final String MACROSCOPIC_DEMAND_XSD_SCHEMA_URI_DEV =
+      createDevelopmentSchemaUri(MACROSCOPIC_DEMAND_XSD, LATEST_SCHEMA_VERSION);
+
+  /** the schema URI location of planit discrete demand input during development, of the latest schema version **/
   public static final String DISCRETE_DEMAND_XSD_SCHEMA_URI_DEV =
-      XSD_SCHEMA_URI_DEVELOPMENT_GENERIC+ DISCRETE_DEMAND_XSD;
+      createDevelopmentSchemaUri(DISCRETE_DEMAND_XSD, LATEST_SCHEMA_VERSION);
+
+  /** the schema URI location of planit service network input during development, of the latest schema version **/
+  public static final String SERVICE_NETWORK_XSD_SCHEMA_URI_DEV =
+      createDevelopmentSchemaUri(SERVICE_NETWORK_XSD, LATEST_SCHEMA_VERSION);
+
+  /** the schema URI location of planit routed services input during development, of the latest schema version **/
+  public static final String ROUTED_SERVICES_XSD_SCHEMA_URI_DEV =
+      createDevelopmentSchemaUri(ROUTED_SERVICES_XSD, LATEST_SCHEMA_VERSION);
   
   /** the schema URI location of any PLANit XSD schema for any release version, but without the actual version
    * or schema appended yet**/
@@ -112,7 +131,7 @@ public class PlanitSchema {
     if(releaseVersion) {
       return RESOURCES_RELEASE_GENERIC + getReleaseVersionAsUriString() + XSD_DIR + xsdFileName;
     }else {
-      return XSD_SCHEMA_URI_DEVELOPMENT_GENERIC + schemaVersion + "/" + xsdFileName;
+      return createDevelopmentSchemaUri(xsdFileName, schemaVersion);
     }
   }
 

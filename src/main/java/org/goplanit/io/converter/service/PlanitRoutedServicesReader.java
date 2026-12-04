@@ -7,6 +7,7 @@ import java.util.logging.Logger;
 import org.goplanit.converter.BaseReaderImpl;
 import org.goplanit.converter.service.RoutedServicesReader;
 import org.goplanit.io.xml.util.XmlEnumConversionUtil;
+import org.goplanit.io.xml.util.PlanitSchema;
 import org.goplanit.io.xml.util.PlanitXmlJaxbParser;
 import org.goplanit.network.ServiceNetwork;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
@@ -546,9 +547,8 @@ public class PlanitRoutedServicesReader extends BaseReaderImpl<RoutedServices> i
         routedServices.getParentNetwork(), inputPathDirectory, xmlFileExtension), routedServices);
   }
   
-  /** Default XSD files used to validate input XML files against, TODO: move to properties file */
-  public static final String ROUTED_SERVICES_XSD_FILE =
-          "https://trafficplanit.github.io/PLANitManual/xsd/routedservicesinput.xsd";
+  /** XSD to validate input XML files against, the latest version's on goplanit.org */
+  public static final String ROUTED_SERVICES_XSD_FILE = PlanitSchema.ROUTED_SERVICES_XSD_SCHEMA_URI_DEV;
 
   /**
    * {@inheritDoc}

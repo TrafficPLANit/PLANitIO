@@ -24,6 +24,7 @@ import org.goplanit.pricing.NetworkPricing;
 import org.goplanit.utils.exceptions.PlanItException;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.id.IdGenerator;
+import org.goplanit.utils.id.IdMapperType;
 import org.goplanit.utils.mode.Mode;
 import org.goplanit.utils.pricing.PriceRule;
 import org.goplanit.utils.pricing.FromToGatesPriceRule;
@@ -587,6 +588,37 @@ public class NetworkPricingReaderWriterTest extends NetworkReaderWriterTestBase 
     } finally {
       PlanItIOTestHelper.deleteFile(writtenFile.toAbsolutePath().toString());
     }
+  }
+
+  /**
+   * Written with internal ids, the example names a predefined mode by its predefined name and a custom mode by its
+   * internal id, as the network's modes element does with internal ids
+   */
+  @Test
+  public void modesNamedAsTheNetworkWritesThemWithInternalIds() throws Exception {
+    var pricing = readPricing(PRICING_PATH.resolve("example").resolve("networkpricing.xml"));
+    var writer = PlanitNetworkPricingWriterFactory.create(tempDir.toAbsolutePath().toString());
+    writer.setIdMapperType(IdMapperType.ID);
+    writer.write(pricing);
+    var written = JAXBUtils.generateInstanceFromXml(new File[] {tempDir.resolve("network_pricing.xml").toFile()},
+        XMLElementNetworkPricing.class, XMLElementNetworkPricing.class);
+
+    var modeSchemes = written.getModeschemes().getModeschemes();
+    assertEquals("heavygoods", modeSchemes.stream()
+        .filter(scheme -> "Truck charge".equals(scheme.getName()))
+        .findFirst()
+        .orElseThrow()
+        .getModerefs());
+    assertEquals(String.valueOf(mode("electric_car").getId()), modeSchemes.stream()
+        .filter(scheme -> "Distance charge for electric vehicles".equals(scheme.getName()))
+        .findFirst()
+        .orElseThrow()
+        .getModerefs());
+    assertEquals("motorcycle,taxi", written.getLocationschemes().getLocationschemes().stream()
+        .filter(scheme -> "Congestion charge zone".equals(scheme.getName()))
+        .findFirst()
+        .orElseThrow()
+        .getExemptmoderefs());
   }
 
   /**

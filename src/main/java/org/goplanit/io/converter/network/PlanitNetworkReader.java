@@ -18,6 +18,7 @@ import javax.xml.namespace.QName;
 import org.goplanit.converter.network.NetworkReaderImpl;
 import org.goplanit.io.xml.network.physical.macroscopic.XmlMacroscopicNetworkLayerHelper;
 import org.goplanit.io.xml.util.XmlEnumConversionUtil;
+import org.goplanit.io.xml.util.PlanitSchema;
 import org.goplanit.io.xml.util.PlanitXmlJaxbParser;
 import org.goplanit.mode.ModeFeaturesFactory;
 import org.goplanit.network.MacroscopicNetwork;
@@ -681,7 +682,7 @@ public class PlanitNetworkReader extends NetworkReaderImpl {
   }
 
   /**
-   * Parse turns
+   * Parse turns. A banned turn listing an unknown link segment or mode is skipped with a single warning
    *
    * @param xmlLayer to parse from
    * @param networkLayer to populate
@@ -709,6 +710,11 @@ public class PlanitNetworkReader extends NetworkReaderImpl {
           "To segment id (tolsref) for turn ban (%s) null or blank", planitTurnXmlId);
       var fromSegment = getBySourceId(MacroscopicLinkSegment.class,planitFromSegmentXmlId);
       var toSegment = getBySourceId(MacroscopicLinkSegment.class,planitToSegmentXmlId);
+      if(fromSegment == null || toSegment == null){
+        LOGGER.warning(String.format("IGNORE: Turn ban %s lists unknown link segment %s", planitTurnXmlId,
+            fromSegment == null ? planitFromSegmentXmlId : planitToSegmentXmlId));
+        continue;
+      }
       var bannedModes = parseModeRefs(xmlBan.getModerefs());
       if(bannedModes == null){
         LOGGER.warning(String.format("IGNORE: Turn ban %s lists an unknown mode", planitTurnXmlId));
@@ -960,9 +966,8 @@ public class PlanitNetworkReader extends NetworkReaderImpl {
     this(new PlanitNetworkReaderSettings(networkPathDirectory, xmlFileExtension), network);
   }
   
-  /** Default XSD files used to validate input XML files against, TODO: move to properties file */
-  public static final String NETWORK_XSD_FILE =
-          "https://goplanit.org/xsd/v2/macroscopicnetworkinput.xsd";
+  /** XSD to validate input XML files against, the latest version's on goplanit.org */
+  public static final String NETWORK_XSD_FILE = PlanitSchema.MACROSCOPIC_NETWORK_XSD_SCHEMA_URI_DEV;
 
   /** Parse the link segment types
    * 

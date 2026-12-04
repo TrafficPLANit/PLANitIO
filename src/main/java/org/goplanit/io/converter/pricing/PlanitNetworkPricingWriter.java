@@ -7,8 +7,10 @@ import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -20,18 +22,21 @@ import org.goplanit.converter.idmapping.NetworkIdMapper;
 import org.goplanit.converter.idmapping.NetworkPricingIdMapper;
 import org.goplanit.converter.pricing.NetworkPricingWriter;
 import org.goplanit.io.converter.PlanitWriterImpl;
+import org.goplanit.io.converter.network.ModeXmlUtils;
 import org.goplanit.io.xml.util.PlanitSchema;
 import org.goplanit.io.xml.util.XmlEnumConversionUtil;
 import org.goplanit.pricing.NetworkPricing;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.id.IdMapperType;
 import org.goplanit.utils.misc.StringUtils;
+import org.goplanit.utils.mode.Mode;
 import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeSelection;
 import org.goplanit.utils.network.layer.macroscopic.tollroad.TollRoad;
 import org.goplanit.utils.pricing.FromToGatesPriceRule;
 import org.goplanit.utils.pricing.ModePricingSchemeLinkSegmentCoverage;
 import org.goplanit.utils.pricing.ModesMinimumPrice;
 import org.goplanit.utils.pricing.PriceOverride;
+import org.goplanit.utils.pricing.PriceRule;
 import org.goplanit.utils.pricing.PricingDistanceBand;
 import org.goplanit.utils.pricing.PricingScheme;
 import org.goplanit.utils.pricing.PricingSchemeGate;
@@ -62,14 +67,11 @@ import org.goplanit.xml.generated.v2.XMLElementPair;
 import org.goplanit.xml.generated.v2.XMLElementSection;
 import org.goplanit.xml.generated.v2.XMLElementSectionPrice;
 import org.goplanit.xml.generated.v2.XMLElementSections;
-import org.goplanit.xml.generated.v2.XMLElementTimeBandEntry;
 import org.goplanit.xml.generated.v2.XMLElementStartWithPerKmPrice;
 import org.goplanit.xml.generated.v2.XMLElementStartWithPerKmPriceOverride;
 import org.goplanit.xml.generated.v2.XMLElementStartWithPerKmPricing;
 import org.goplanit.xml.generated.v2.XMLElementStartWithPerKmTimeBandOverride;
-import java.util.function.BiConsumer;
-import java.util.function.Supplier;
-import org.goplanit.utils.pricing.PriceRule;
+import org.goplanit.xml.generated.v2.XMLElementTimeBandEntry;
 
 import static org.goplanit.utils.math.TypeConversionUtil.toBigDecimalOrNull;
 
@@ -162,7 +164,8 @@ public class PlanitNetworkPricingWriter extends PlanitWriterImpl<NetworkPricing>
   }
 
   /**
-   * Write the modes that pay as given, named or exempted, leaving both out when neither is given
+   * Write the modes that pay as given, named or exempted, leaving both out when neither is given; each mode as the
+   * network writer refers to it, see {@link ModeXmlUtils#getXmlModeReference(Mode, Function)}
    *
    * @param modes to write
    * @param setModeRefs sets the named modes
@@ -173,9 +176,10 @@ public class PlanitNetworkPricingWriter extends PlanitWriterImpl<NetworkPricing>
       Consumer<String> setModeRefs,
       Consumer<String> setExemptModeRefs) {
     var modeIdMapper = getNetworkIdMapper().getModeIdMapper();
-    setModeRefs.accept(toRefs(modes.getPricedModes(), modeIdMapper));
+    Function<Mode, String> modeReference = mode -> ModeXmlUtils.getXmlModeReference(mode, modeIdMapper);
+    setModeRefs.accept(toRefs(modes.getPricedModes(), modeReference));
     if (setExemptModeRefs != null) {
-      setExemptModeRefs.accept(toRefs(modes.getExemptedModes(), modeIdMapper));
+      setExemptModeRefs.accept(toRefs(modes.getExemptedModes(), modeReference));
     }
   }
 

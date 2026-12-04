@@ -6,6 +6,7 @@ import org.goplanit.demands.Demands;
 import org.goplanit.demands.DemandsModifierUtils;
 import org.goplanit.io.converter.zoning.PlanitZoningReader;
 import org.goplanit.io.input.PlanItInputBuilder;
+import org.goplanit.io.xml.util.PlanitSchema;
 import org.goplanit.io.xml.util.PlanitXmlJaxbParser;
 import org.goplanit.network.LayeredNetwork;
 import org.goplanit.network.MacroscopicNetwork;
@@ -519,9 +520,8 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
     }
   }  
   
-  /** Reference to demand schema location TODO: move to properties file*/
-  public static final String DEMAND_XSD_FILE =
-          "https://trafficplanit.github.io/PLANitManual/xsd/macroscopicdemandinput.xsd";
+  /** XSD to validate input XML files against, the latest version's on goplanit.org */
+  public static final String DEMAND_XSD_FILE = PlanitSchema.MACROSCOPIC_DEMAND_XSD_SCHEMA_URI_DEV;
 
 
   /** Constructor where file has already been parsed and we only need to convert from raw XML objects to PLANit memory

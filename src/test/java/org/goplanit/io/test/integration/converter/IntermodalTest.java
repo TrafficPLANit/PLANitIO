@@ -21,6 +21,7 @@ import org.goplanit.network.layer.macroscopic.MacroscopicNetworkLayerImpl;
 import org.goplanit.project.CustomPlanItProject;
 import org.goplanit.utils.exceptions.PlanItException;
 import org.goplanit.utils.id.IdGenerator;
+import org.goplanit.utils.id.IdMapperType;
 import org.goplanit.utils.locale.CountryNames;
 import org.goplanit.utils.math.Precision;
 import org.goplanit.utils.mode.PredefinedModeType;
@@ -359,6 +360,37 @@ public class IntermodalTest {
     assertTrue(Files.exists(output.resolve("services.xml")));
     assertFalse(Files.exists(output.resolve("service_network.xml")));
     assertFalse(Files.exists(output.resolve("routed_services.xml")));
+  }
+
+  /**
+   * Written with internal ids, the files refer to each other by the ids written: the network and its layer by their
+   * mapped ids, and the predefined bus mode by its predefined name, as the network's modes element gives it. So they
+   * read back together, with both bus services and only the bus allowed on each transfer connectoid
+   */
+  @Test
+  public void test_intermodal_round_trip_with_internal_ids() throws IOException, PlanItException {
+    final Path caseFolder = Path.of(intermodalTestCasePath.toString(), "minimal_input_with_services").toAbsolutePath();
+    final Path output = Files.createDirectories(tempDir.resolve("output"));
+    var writer = PlanitIntermodalWriterFactory.create(
+        new PlanitIntermodalWriterSettings(output.toString(), CountryNames.AUSTRALIA));
+    writer.setIdMapperType(IdMapperType.ID);
+    IdGenerator.reset();
+    IntermodalConverterFactory.create(
+        PlanitIntermodalReaderFactory.create(new PlanitIntermodalReaderSettings(caseFolder.toString())), writer)
+        .convertWithServices();
+
+    IdGenerator.reset();
+    var readBack = PlanitIntermodalReaderFactory.create(new PlanitIntermodalReaderSettings(output.toString()))
+        .readWithServices();
+    var bus = readBack.first().getModes().get(PredefinedModeType.BUS);
+    var car = readBack.first().getModes().get(PredefinedModeType.CAR);
+    assertEquals(2, readBack.fourth().getLayers().getFirst().getServicesByMode(bus).size());
+    var transferConnectoids = readBack.second().getTransferConnectoids();
+    assertEquals(3, transferConnectoids.size());
+    for (var transferConnectoid : transferConnectoids) {
+      assertTrue(transferConnectoid.getFirstAccessZoneEntry().isModeAllowed(bus));
+      assertFalse(transferConnectoid.getFirstAccessZoneEntry().isModeAllowed(car));
+    }
   }
 
   /**

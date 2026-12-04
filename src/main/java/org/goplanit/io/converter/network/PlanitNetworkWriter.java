@@ -96,7 +96,7 @@ public class PlanitNetworkWriter extends UnTypedPlanitCrsWriterImpl<LayeredNetwo
 
     /* modes, only when it does not ban every mode */
     if(bannedTurn instanceof MacroscopicBannedTurn && ((MacroscopicBannedTurn) bannedTurn).hasExplicitlyBannedModes()){
-      xmlTurnBan.setModerefs(StringUtils.toSortedCommaSeparatedString(
+      xmlTurnBan.setModerefs(ModeXmlUtils.getXmlModeReferences(
           ((MacroscopicBannedTurn) bannedTurn).getExplicitlyBannedModes(), getPrimaryIdMapper().getModeIdMapper()));
     }
 
@@ -224,7 +224,7 @@ public class PlanitNetworkWriter extends UnTypedPlanitCrsWriterImpl<LayeredNetwo
       if(movement.hasDirectBan()){
         xmlMovement.setDirectban(true);
         if(!movement.getExplicitlyDirectlyBannedModes().isEmpty()){
-          xmlMovement.setBannedmoderefs(StringUtils.toSortedCommaSeparatedString(
+          xmlMovement.setBannedmoderefs(ModeXmlUtils.getXmlModeReferences(
               movement.getExplicitlyDirectlyBannedModes(), getPrimaryIdMapper().getModeIdMapper()));
         }
       }
@@ -342,12 +342,11 @@ public class PlanitNetworkWriter extends UnTypedPlanitCrsWriterImpl<LayeredNetwo
           getPrimaryIdMapper().getMacroscopicLinkSegmentIdMapper()));
       var pricedModes = tollRoad.getPricedModeSelection();
       if(!pricedModes.getPricedModes().isEmpty()){
-        xmlTollRoad.setPricedmoderefs(
-            StringUtils.toSortedCommaSeparatedString(pricedModes.getPricedModes(), modeIdMapper));
+        xmlTollRoad.setPricedmoderefs(ModeXmlUtils.getXmlModeReferences(pricedModes.getPricedModes(), modeIdMapper));
       }
       if(!pricedModes.getExemptedModes().isEmpty()){
         xmlTollRoad.setPricedexemptmoderefs(
-            StringUtils.toSortedCommaSeparatedString(pricedModes.getExemptedModes(), modeIdMapper));
+            ModeXmlUtils.getXmlModeReferences(pricedModes.getExemptedModes(), modeIdMapper));
       }
       xmlTollRoads.getTollroads().add(xmlTollRoad);
     });
@@ -573,8 +572,7 @@ public class PlanitNetworkWriter extends UnTypedPlanitCrsWriterImpl<LayeredNetwo
     
     /* mode ref id */
     Set<Mode> accessModes = accessGroupProperties.getAccessModes();
-    String modeRefs = StringUtils.toSortedCommaSeparatedString(
-        accessModes, mode -> ModeXmlUtils.getXmlModeReference(mode, getPrimaryIdMapper().getModeIdMapper()));
+    String modeRefs = ModeXmlUtils.getXmlModeReferences(accessModes, getPrimaryIdMapper().getModeIdMapper());
     xmlAccessGroup.setModerefs(modeRefs);
     
     /* critical speed */
@@ -783,7 +781,7 @@ public class PlanitNetworkWriter extends UnTypedPlanitCrsWriterImpl<LayeredNetwo
               network.getId()));
       network.setXmlId(String.valueOf(network.getId()));
     }
-    xmlRawNetwork.setId(network.getXmlId());
+    xmlRawNetwork.setId(getPrimaryIdMapper().getNetworkIdMapper().apply(network));
   }
 
   /**
@@ -837,7 +835,7 @@ public class PlanitNetworkWriter extends UnTypedPlanitCrsWriterImpl<LayeredNetwo
     xmlInfrastructureLayers.getLayers().add(xmlNetworkLayer);
     
     /* XML id */
-    xmlNetworkLayer.setId(physicalNetworkLayer.getXmlId());
+    xmlNetworkLayer.setId(getPrimaryIdMapper().getNetworkLayerIdMapper().apply(physicalNetworkLayer));
     
     /* External id */
     if(physicalNetworkLayer.hasExternalId()) {
@@ -850,7 +848,7 @@ public class PlanitNetworkWriter extends UnTypedPlanitCrsWriterImpl<LayeredNetwo
       return;
     }
     
-    String xmlModesStr = StringUtils.toSortedCommaSeparatedString(
+    String xmlModesStr = ModeXmlUtils.getXmlModeReferences(
         physicalNetworkLayer.getSupportedModes(), getPrimaryIdMapper().getModeIdMapper());
     LOGGER.info(String.format("%s Supported modes: %s", currLayerLogPrefix, xmlModesStr));
     if(network.getTransportLayers().size()>1) {      

@@ -2,6 +2,7 @@ package org.goplanit.io.converter.service;
 
 import org.goplanit.converter.BaseReaderImpl;
 import org.goplanit.converter.service.ServiceNetworkReader;
+import org.goplanit.io.xml.util.PlanitSchema;
 import org.goplanit.io.xml.util.PlanitXmlJaxbParser;
 import org.goplanit.network.MacroscopicNetwork;
 import org.goplanit.network.ServiceNetwork;
@@ -398,9 +399,8 @@ public class PlanitServiceNetworkReader extends BaseReaderImpl<ServiceNetwork> i
     this(new PlanitServiceNetworkReaderSettings(networkPathDirectory, xmlFileExtension), serviceNetwork);
   }  
   
-  /** Default XSD files used to validate input XML files against, TODO: move to properties file */
-  public static final String SERVICE_NETWORK_XSD_FILE =
-          "https://trafficplanit.github.io/PLANitManual/xsd/servicenetworkinput.xsd";
+  /** XSD to validate input XML files against, the latest version's on goplanit.org */
+  public static final String SERVICE_NETWORK_XSD_FILE = PlanitSchema.SERVICE_NETWORK_XSD_SCHEMA_URI_DEV;
 
   /**
    * {@inheritDoc}

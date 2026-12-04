@@ -3,6 +3,7 @@ package org.goplanit.io.converter.service;
 import org.goplanit.converter.idmapping.RoutedServicesIdMapper;
 import org.goplanit.converter.service.RoutedServicesWriter;
 import org.goplanit.io.converter.PlanitWriterImpl;
+import org.goplanit.io.converter.network.ModeXmlUtils;
 import org.goplanit.io.xml.util.PlanitSchema;
 import org.goplanit.io.xml.util.XmlEnumConversionUtil;
 import org.goplanit.service.routed.RoutedServices;
@@ -25,8 +26,15 @@ import java.util.stream.Collectors;
 import static org.goplanit.utils.unit.Unit.HOUR;
 
 /**
- * Writer to persist PLANit routed services to disk in the native PLANit format. By default the xml ids are used for writing out the ids in the XML.
- * 
+ * Writer to persist PLANit routed services to disk in the native PLANit format. By default the xml ids are used for
+ * writing out the ids in the XML.
+ * <p>
+ * Routed services are the public transport services of each mode, such as bus line 1, with their trips by schedule or
+ * by frequency along the leg segments of a service network. The file names its service network in
+ * {@code servicenetworkref} and refers to its layers and leg segments by the ids the service network writer writes, and
+ * to modes as the network writer does, so the three files are read back together.
+ * </p>
+ *
  * @author markr
  *
  */
@@ -299,8 +307,8 @@ public class PlanitRoutedServicesWriter extends PlanitWriterImpl<RoutedServices>
     xmlLayer.getServices().add(xmlServices);
 
     /* mode */
-    xmlServices.setModeref(
-            getComponentIdMappers().getNetworkIdMappers().getModeIdMapper().apply(servicesForMode.getMode()));
+    xmlServices.setModeref(ModeXmlUtils.getXmlModeReference(
+        servicesForMode.getMode(), getComponentIdMappers().getNetworkIdMappers().getModeIdMapper()));
 
     /* for each service populate and XML element */
     servicesForMode.streamSortedBy(getPrimaryIdMapper().getRoutedServiceRefIdMapper()).forEach( service -> {
@@ -333,8 +341,8 @@ public class PlanitRoutedServicesWriter extends PlanitWriterImpl<RoutedServices>
           XMLElementRoutedServicesLayer xmlLayer, RoutedServicesLayer layer, RoutedServices routedServices) {
 
     /* XML id */
-    var xmlId = layer.getXmlId();
-    if(layer.getXmlId() == null) {
+    var xmlId = getPrimaryIdMapper().getRoutedServiceLayerIdMapper().apply(layer);
+    if(xmlId == null) {
       LOGGER.warning(String.format("Routed services layer has no XML id defined, adopting internally " +
               "generated id %d instead", layer.getId()));
       xmlId = String.valueOf(layer.getId());
@@ -368,8 +376,8 @@ public class PlanitRoutedServicesWriter extends PlanitWriterImpl<RoutedServices>
   }
 
   /**
-   * Populate the top level XML element for the routed services and include parent network reference. In case no XML id is set, attempt to salvage
-   * with internal id's and log warnings for user verification of correctness.
+   * Populate the top level XML element for the routed services and include parent network reference. In case no XML id
+   * is set, attempt to salvage with internal id's and log warnings for user verification of correctness.
    *
    * @param routedServices to use
    */

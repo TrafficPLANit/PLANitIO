@@ -165,6 +165,33 @@ public class TollRoadsReaderWriterTest extends NetworkReaderWriterTestBase {
     }
   }
 
+  /**
+   * Written with internal ids, toll roads name a predefined mode by its predefined name, as the modes element does, so
+   * they read back with the modes that pay, named or exempted, and without warnings
+   */
+  @Test
+  public void roundTripWithInternalIdsKeepsPricedModes() throws Exception {
+    var originalNetwork = PlanItIOTestHelper.readNetwork(TOLL_ROADS_PATH.resolve("input"));
+    var original = originalNetwork.getTransportLayers().getFirst();
+
+    writeWithInternalIds(originalNetwork, TOLL_ROADS_PATH);
+    try {
+      var readBack = readLayer(TOLL_ROADS_PATH);
+      assertEquals(original.getTollRoads().size(), readBack.getTollRoads().size());
+      for (var written : original.getTollRoads()) {
+        var read = byXmlId(readBack.getTollRoads(), String.valueOf(written.getId()));
+        assertNotNull(read, written.getXmlId());
+        assertEquals(xmlIds(written.getPricedModeSelection().getPricedModes()),
+            xmlIds(read.getPricedModeSelection().getPricedModes()));
+        assertEquals(xmlIds(written.getPricedModeSelection().getExemptedModes()),
+            xmlIds(read.getPricedModeSelection().getExemptedModes()));
+      }
+      assertEquals(0, readerWarnings.getCount());
+    } finally {
+      PlanItIOTestHelper.deleteFile(TOLL_ROADS_PATH.resolve("network.xml").toAbsolutePath().toString());
+    }
+  }
+
   /** A layer without toll roads is written without a toll roads element ("Layer without toll roads") */
   @Test
   public void layerWithoutTollRoadsIsWrittenWithoutSection() throws Exception {

@@ -2,6 +2,7 @@ package org.goplanit.io.converter.network;
 
 import org.goplanit.utils.mode.Mode;
 
+import java.util.Collection;
 import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.List;
@@ -13,9 +14,10 @@ import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeSelection
 /**
  * Utilities for mode conversion especially for predefined modes
  * <p>
- * The PLANit XML refers to modes by their XML ids, predefined modes by their predefined names, on links, toll roads and
- * pricing schemes. Writing a mode reference, and reading the modes that pay, go through here, so the readers and
- * writers of the network and the pricing treat them alike.
+ * The PLANit XML refers to modes by their XML ids, predefined modes by their predefined names, wherever it names one:
+ * on link segment types, banned turns, movements, toll roads, connectoids, user classes, trips, routed services and
+ * pricing schemes. Writing a mode reference, and reading the modes that pay, go through here, so every reader and
+ * writer treats them alike, whichever ids a writer writes.
  * </p>
  *
  * @author markr
@@ -49,6 +51,18 @@ public final class ModeXmlUtils {
     }
 
     return modeReference;
+  }
+
+  /**
+   * The references to modes, each as {@link #getXmlModeReference(Mode, Function)} gives it, sorted and comma-separated,
+   * such as "bus,car"
+   *
+   * @param modes to refer to
+   * @param modeIdMapper to use for the modes that are not predefined
+   * @return the references, empty when there are no modes
+   */
+  public static String getXmlModeReferences(Collection<? extends Mode> modes, Function<Mode, String> modeIdMapper) {
+    return StringUtils.toSortedCommaSeparatedString(modes, mode -> getXmlModeReference(mode, modeIdMapper));
   }
 
   /**

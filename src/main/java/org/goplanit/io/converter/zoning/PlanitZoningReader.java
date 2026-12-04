@@ -4,6 +4,7 @@ import net.opengis.gml.*;
 import org.goplanit.converter.BaseReaderImpl;
 import org.goplanit.converter.network.NetworkReader;
 import org.goplanit.converter.zoning.ZoningReader;
+import org.goplanit.io.xml.util.PlanitSchema;
 import org.goplanit.io.xml.util.PlanitXmlJaxbParser;
 import org.goplanit.network.MacroscopicNetwork;
 import org.goplanit.utils.exceptions.PlanItException;
@@ -976,8 +977,8 @@ public class PlanitZoningReader extends BaseReaderImpl<Zoning> implements Zoning
     this.xmlParser.setXmlRootElement(xmlMacroscopicZoning);
   }
   
-  /** Reference to zoning schema location, TODO: move to properties file */
-  public static final String ZONING_XSD_FILE = "https://www.goplanit.org/xsd/macroscopiczoninginput.xsd";
+  /** XSD to validate input XML files against, the latest version's on goplanit.org */
+  public static final String ZONING_XSD_FILE = PlanitSchema.MACROSCOPIC_ZONING_XSD_SCHEMA_URI_DEV;
 
   /** Read the zoning from disk
    * 

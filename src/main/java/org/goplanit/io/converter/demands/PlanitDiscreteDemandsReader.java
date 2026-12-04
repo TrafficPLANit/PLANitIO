@@ -10,6 +10,7 @@ import org.goplanit.demands.discrete.person.PersonUtils;
 import org.goplanit.demands.discrete.tour.TourImpl;
 import org.goplanit.demands.discrete.trip.TripImpl;
 import org.goplanit.io.converter.zoning.PlanitZoningReader;
+import org.goplanit.io.xml.util.PlanitSchema;
 import org.goplanit.io.xml.util.PlanitXmlJaxbParser;
 import org.goplanit.io.xml.util.XmlEnumConversionUtil;
 import org.goplanit.network.LayeredNetwork;
@@ -782,9 +783,8 @@ public class PlanitDiscreteDemandsReader extends BaseReaderImpl<DiscreteDemands>
     populateTourSchedules();
   }
 
-  /** Reference to demand schema location TODO: move to properties file*/
-  public static final String DISCRETE_DEMAND_XSD_FILE =
-          "https://trafficplanit.github.io/PLANitManual/xsd/discretedemandinput.xsd";
+  /** XSD to validate input XML files against, the latest version's on goplanit.org */
+  public static final String DISCRETE_DEMAND_XSD_FILE = PlanitSchema.DISCRETE_DEMAND_XSD_SCHEMA_URI_DEV;
 
 
   /** Constructor where file has already been parsed and we only need to convert from raw XML objects to

@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.goplanit.io.converter.network.PlanitNetworkWriterFactory;
 import org.goplanit.io.test.util.PlanItIOTestHelper;
@@ -125,6 +126,16 @@ public class IntersectionsReaderWriterTest extends NetworkReaderWriterTestBase {
             .stream().map(Mode::getXmlId).sorted().collect(Collectors.joining(",")))).collect(Collectors.toSet());
   }
 
+  /** the modes each banned turn and each movement's direct ban of the layer names, by their XML ids, sorted */
+  private static List<String> bannedModes(MacroscopicNetworkLayer layer) {
+    return Stream.concat(
+            layer.getBannedTurns().stream().map(ban -> ((MacroscopicBannedTurn) ban).getExplicitlyBannedModes()),
+            layer.getSpatialMovements().stream().map(SpatialMovement::getExplicitlyDirectlyBannedModes))
+        .map(modes -> modes.stream().map(Mode::getXmlId).sorted().collect(Collectors.joining(",")))
+        .sorted()
+        .collect(Collectors.toList());
+  }
+
   /** the spatial movements of the layer that belong to no intersection, see {@link #asText(SpatialMovement)} */
   private static Set<String> independentMovements(MacroscopicNetworkLayer layer) {
     var ofIntersections = layer.getIntersections().stream().flatMap(i -> movements(i).stream())
@@ -210,7 +221,7 @@ public class IntersectionsReaderWriterTest extends NetworkReaderWriterTestBase {
    * An intersection with an unknown node, or a node read earlier for another intersection, is not read; an unknown or
    * refused segment is skipped; an intersection without approaches is read as such; a movement with an unknown segment
    * or mode, or not starting on an approach, is skipped; an independent movement without a direct ban is skipped; a
-   * banned turn with an unknown mode is skipped. Each loss is warned once
+   * banned turn with an unknown mode, or with an unknown from or to segment, is skipped. Each loss is warned once
    */
   @Test
   public void invalidReferencesAreSkippedWithOneWarningEach() {
@@ -229,7 +240,7 @@ public class IntersectionsReaderWriterTest extends NetworkReaderWriterTestBase {
     assertTrue(i4.getMovements().isEmpty());
     assertTrue(layer.getSpatialMovements().isEmpty());
     assertEquals(Set.of("0|5|"), bannedTurns(layer));
-    assertEquals(11, readerWarnings.getCount());
+    assertEquals(13, readerWarnings.getCount());
   }
 
   /** A segment listed both as a plain internal segment and as one with a signal is kept with a signal, warned once */
@@ -372,6 +383,28 @@ public class IntersectionsReaderWriterTest extends NetworkReaderWriterTestBase {
       /* without values, no green ratio or saturation flow factor is written */
       assertFalse(written.contains("greenratio"));
       assertFalse(written.contains("satflowfactor"));
+    } finally {
+      PlanItIOTestHelper.deleteFile(projectPath.resolve("network.xml").toAbsolutePath().toString());
+    }
+  }
+
+  /**
+   * Written with internal ids, banned turns and movements name a predefined mode by its predefined name, as the modes
+   * element does, so they read back with the modes they ban and without warnings
+   */
+  @Test
+  public void roundTripWithInternalIdsKeepsBannedModes() throws Exception {
+    var projectPath = INTERSECTIONS_PATH.resolve("roundtrip");
+    var originalNetwork = PlanItIOTestHelper.readNetwork(projectPath.resolve("input"));
+    var original = originalNetwork.getTransportLayers().getFirst();
+
+    writeWithInternalIds(originalNetwork, projectPath);
+    try {
+      var readBack = readLayer(projectPath);
+      assertEquals(original.getBannedTurns().size(), readBack.getBannedTurns().size());
+      assertEquals(original.getSpatialMovements().size(), readBack.getSpatialMovements().size());
+      assertEquals(bannedModes(original), bannedModes(readBack));
+      assertEquals(0, readerWarnings.getCount());
     } finally {
       PlanItIOTestHelper.deleteFile(projectPath.resolve("network.xml").toAbsolutePath().toString());
     }

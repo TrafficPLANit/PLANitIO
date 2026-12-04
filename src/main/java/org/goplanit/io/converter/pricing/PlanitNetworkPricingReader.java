@@ -88,9 +88,8 @@ public class PlanitNetworkPricingReader extends BaseReaderImpl<NetworkPricing> i
   }
 
   /**
-   * Parse the section price rules of a {@code <price>}; one naming a section its scheme does not have is ignored
-   * with a single
-   * warning
+   * Parse the section price rules of a {@code <price>}; one naming a section its scheme does not have is ignored with a
+   * single warning
    *
    * @param subject the scheme, as the warnings name it
    * @param xmlPrice to parse

@@ -6,10 +6,13 @@ import java.util.TreeSet;
 import java.util.logging.Logger;
 
 import org.goplanit.io.converter.network.PlanitNetworkReader;
+import org.goplanit.io.converter.network.PlanitNetworkWriterFactory;
 import org.goplanit.io.test.integration.TestBase;
 import org.goplanit.io.test.util.PlanItIOTestHelper;
+import org.goplanit.network.MacroscopicNetwork;
 import org.goplanit.utils.id.ExternalIdAble;
 import org.goplanit.utils.id.IdGenerator;
+import org.goplanit.utils.id.IdMapperType;
 import org.goplanit.utils.network.layer.MacroscopicNetworkLayer;
 import org.goplanit.utils.test.LogRecorder;
 import org.goplanit.utils.wrapper.MapWrapper;
@@ -18,8 +21,9 @@ import org.junit.jupiter.api.BeforeEach;
 
 /**
  * Base of the tests reading and writing what a network layer holds besides its graph, such as intersections and toll
- * roads, or what refers to it, such as a network pricing: reading a network's only layer, finding and listing what was
- * read by XML id, and counting the warnings the network reader logs while a test runs
+ * roads, or what refers to it, such as a network pricing: reading a network's only layer, writing a network with
+ * internal ids, finding and listing what was read by XML id, and counting the warnings the network reader logs while a
+ * test runs
  * <p>
  * Such tests check that the reader skips, discards or rejects what it cannot use, with one warning each, so each test
  * starts with fresh ids and an empty count.
@@ -31,9 +35,6 @@ public abstract class NetworkReaderWriterTestBase extends TestBase {
 
   /** the network reader's logger, held here so the recorder stays attached to the instance the reader uses */
   private static final Logger READER_LOGGER = Logger.getLogger(PlanitNetworkReader.class.getCanonicalName());
-
-  /** records the warnings the network reader logs while a test runs */
-  protected LogRecorder readerWarnings;
 
   /**
    * The entity of a container with the given XML id
@@ -68,6 +69,23 @@ public abstract class NetworkReaderWriterTestBase extends TestBase {
   protected static MacroscopicNetworkLayer readLayer(Path directory) {
     return PlanItIOTestHelper.readNetwork(directory).getTransportLayers().getFirst();
   }
+
+  /**
+   * Write a network to the given directory with internal ids in place of XML ids, then start ids afresh for reading it
+   * back
+   *
+   * @param network to write
+   * @param directory to write the network file to
+   */
+  protected static void writeWithInternalIds(MacroscopicNetwork network, Path directory) {
+    var writer = PlanitNetworkWriterFactory.create(directory.toAbsolutePath().toString());
+    writer.setIdMapperType(IdMapperType.ID);
+    writer.write(network);
+    IdGenerator.reset();
+  }
+
+  /** records the warnings the network reader logs while a test runs */
+  protected LogRecorder readerWarnings;
 
   /** Start each test with fresh ids, recording the reader's warnings from zero */
   @BeforeEach
