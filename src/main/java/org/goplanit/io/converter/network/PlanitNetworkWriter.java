@@ -340,7 +340,7 @@ public class PlanitNetworkWriter extends UnTypedPlanitCrsWriterImpl<LayeredNetwo
       xmlTollRoad.setName(tollRoad.getName());
       xmlTollRoad.setLsrefs(StringUtils.toCommaSeparatedString(tollRoad.getLinkSegments(),
           getPrimaryIdMapper().getMacroscopicLinkSegmentIdMapper()));
-      var pricedModes = tollRoad.getPricedModeSelection();
+      var pricedModes = tollRoad.getPricedModeInfo();
       if(!pricedModes.getPricedModes().isEmpty()){
         xmlTollRoad.setPricedmoderefs(ModeXmlUtils.getXmlModeReferences(pricedModes.getPricedModes(), modeIdMapper));
       }

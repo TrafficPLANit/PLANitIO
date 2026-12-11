@@ -30,7 +30,7 @@ import org.goplanit.utils.mode.Mode;
 import org.goplanit.utils.network.layer.MacroscopicNetworkLayer;
 import org.goplanit.utils.network.layer.macroscopic.MacroscopicLinkSegment;
 import org.goplanit.utils.network.layer.macroscopic.MacroscopicLinkSegmentType;
-import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeSelection;
+import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeInfo;
 import org.goplanit.utils.network.layer.macroscopic.tollroad.TollRoad;
 import org.goplanit.utils.pricing.*;
 import org.goplanit.utils.problem.Problems;
@@ -244,7 +244,7 @@ public class PlanitNetworkPricingReader extends BaseReaderImpl<NetworkPricing> i
   private final NetworkPricing networkPricing;
 
   /**
-   * The modes that pay as given, see {@link ModeXmlUtils#findPricedModeSelection}, found among the modes read, warning
+   * The modes that pay as given, see {@link ModeXmlUtils#findPricedModeInfo}, found among the modes read, warning
    * on this reader's logger
    *
    * @param subject        the entity the modes are of, as the warnings name it
@@ -252,8 +252,8 @@ public class PlanitNetworkPricingReader extends BaseReaderImpl<NetworkPricing> i
    * @param exemptModeRefs the modes exempted, null or blank when not given
    * @return the modes as given, null when the subject is not to be read
    */
-  private PricedModeSelection findPricedModeSelection(String subject, String pricedModeRefs, String exemptModeRefs) {
-    return ModeXmlUtils.findPricedModeSelection(subject, pricedModeRefs, exemptModeRefs,
+  private PricedModeInfo findPricedModeInfo(String subject, String pricedModeRefs, String exemptModeRefs) {
+    return ModeXmlUtils.findPricedModeInfo(subject, pricedModeRefs, exemptModeRefs,
         (refs, unknownRef) -> findBySourceIds(Mode.class, refs, unknownRef), LOGGER);
   }
 
@@ -536,7 +536,7 @@ public class PlanitNetworkPricingReader extends BaseReaderImpl<NetworkPricing> i
       Function<X, P> parsePriceRule) {
     var overrides = new ArrayList<PriceOverride<P>>();
     for (var xmlOverride : xmlOverrides) {
-      var modes = findPricedModeSelection("Price override of " + subject, modeRefs.apply(xmlOverride), null);
+      var modes = findPricedModeInfo("Price override of " + subject, modeRefs.apply(xmlOverride), null);
       if (modes != null) {
         overrides.add(new PriceOverrideImpl<>(modes, parsePriceRule.apply(xmlOverride),
             toDoubleOrNull(factor.apply(xmlOverride))));
@@ -555,7 +555,7 @@ public class PlanitNetworkPricingReader extends BaseReaderImpl<NetworkPricing> i
   private List<ModesMinimumPrice> parseMinimums(String subject, List<XMLElementMinimum> xmlMinimums) {
     var minimums = new ArrayList<ModesMinimumPrice>();
     for (var xmlMinimum : xmlMinimums) {
-      var modes = findPricedModeSelection("Minimum of " + subject, xmlMinimum.getModerefs(), null);
+      var modes = findPricedModeInfo("Minimum of " + subject, xmlMinimum.getModerefs(), null);
       if (modes != null) {
         minimums.add(new ModesMinimumPriceImpl(xmlMinimum.getAmount().doubleValue(), modes));
       }
@@ -637,7 +637,7 @@ public class PlanitNetworkPricingReader extends BaseReaderImpl<NetworkPricing> i
       LOGGER.warning(String.format("DISCARD: %s has an id used before", subject));
       return;
     }
-    var modes = findPricedModeSelection(subject, xmlCap.getModerefs(), null);
+    var modes = findPricedModeInfo(subject, xmlCap.getModerefs(), null);
     if (modes == null) {
       return;
     }
@@ -746,7 +746,7 @@ public class PlanitNetworkPricingReader extends BaseReaderImpl<NetworkPricing> i
     if (!isNewSchemeId(xmlScheme.getId(), subject)) {
       return;
     }
-    var modes = findPricedModeSelection(subject, xmlScheme.getModerefs(), xmlScheme.getExemptmoderefs());
+    var modes = findPricedModeInfo(subject, xmlScheme.getModerefs(), xmlScheme.getExemptmoderefs());
     var pricedLinkSegments = modes == null ? null :
         parseLinkSegmentCoverage(subject, xmlScheme.getInclude(), xmlScheme.getExclude());
     if (pricedLinkSegments == null) {
@@ -772,7 +772,7 @@ public class PlanitNetworkPricingReader extends BaseReaderImpl<NetworkPricing> i
     if (!isNewSchemeId(xmlScheme.getId(), subject)) {
       return;
     }
-    var modes = findPricedModeSelection(subject, xmlScheme.getModerefs(), xmlScheme.getExemptmoderefs());
+    var modes = findPricedModeInfo(subject, xmlScheme.getModerefs(), xmlScheme.getExemptmoderefs());
     var tollRoads = modes == null ? null : parseTollRoads(subject, xmlScheme.getTollroadrefs());
     if (tollRoads == null) {
       return;
@@ -797,7 +797,7 @@ public class PlanitNetworkPricingReader extends BaseReaderImpl<NetworkPricing> i
     if (!isNewSchemeId(xmlScheme.getId(), subject)) {
       return;
     }
-    var modes = findPricedModeSelection(subject, xmlScheme.getModerefs(), xmlScheme.getExemptmoderefs());
+    var modes = findPricedModeInfo(subject, xmlScheme.getModerefs(), xmlScheme.getExemptmoderefs());
     var tollRoads = modes == null ? null : parseTollRoads(subject, xmlScheme.getTollroadrefs());
     if (tollRoads == null) {
       return;

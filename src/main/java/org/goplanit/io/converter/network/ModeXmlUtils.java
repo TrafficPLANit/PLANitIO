@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import org.goplanit.utils.misc.StringUtils;
-import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeSelection;
+import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeInfo;
 
 /**
  * Utilities for mode conversion especially for predefined modes
@@ -79,7 +79,7 @@ public final class ModeXmlUtils {
    * @param logger         to warn on, the reader's own
    * @return the modes as given, null when the subject is not to be read
    */
-  public static PricedModeSelection findPricedModeSelection(
+  public static PricedModeInfo findPricedModeInfo(
       String subject,
       String pricedModeRefs,
       String exemptModeRefs,
@@ -97,8 +97,8 @@ public final class ModeXmlUtils {
       return null;
     }
     if (modes.isEmpty()) {
-      return PricedModeSelection.unspecified();
+      return PricedModeInfo.implicitlyPriced();
     }
-    return named ? PricedModeSelection.named(modes) : PricedModeSelection.exempting(modes);
+    return named ? PricedModeInfo.named(modes) : PricedModeInfo.exempting(modes);
   }
 }

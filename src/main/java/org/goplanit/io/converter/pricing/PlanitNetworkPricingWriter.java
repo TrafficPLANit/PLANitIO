@@ -30,7 +30,7 @@ import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.id.IdMapperType;
 import org.goplanit.utils.misc.StringUtils;
 import org.goplanit.utils.mode.Mode;
-import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeSelection;
+import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeInfo;
 import org.goplanit.utils.network.layer.macroscopic.tollroad.TollRoad;
 import org.goplanit.utils.pricing.FromToGatesPriceRule;
 import org.goplanit.utils.pricing.ModePricingSchemeLinkSegmentCoverage;
@@ -172,7 +172,7 @@ public class PlanitNetworkPricingWriter extends PlanitWriterImpl<NetworkPricing>
    * @param setExemptModeRefs sets the exempted modes, null when the element takes named modes only
    */
   private void populateModeRefs(
-      PricedModeSelection modes,
+      PricedModeInfo modes,
       Consumer<String> setModeRefs,
       Consumer<String> setExemptModeRefs) {
     var modeIdMapper = getNetworkIdMapper().getModeIdMapper();
@@ -231,7 +231,7 @@ public class PlanitNetworkPricingWriter extends PlanitWriterImpl<NetworkPricing>
     return minimums.stream().map(minimum -> {
       var xmlMinimum = new XMLElementMinimum();
       xmlMinimum.setAmount(BigDecimal.valueOf(minimum.getAmountInCurrency()));
-      populateModeRefs(minimum.getPricedModeSelection(), xmlMinimum::setModerefs, null);
+      populateModeRefs(minimum.getPricedModeInfo(), xmlMinimum::setModerefs, null);
       return xmlMinimum;
     }).collect(Collectors.toList());
   }
@@ -481,7 +481,7 @@ public class PlanitNetworkPricingWriter extends PlanitWriterImpl<NetworkPricing>
       xmlScheme.setExternalid(scheme.hasExternalId() ? scheme.getExternalId() : null);
       xmlScheme.setName(scheme.getName());
       xmlScheme.setDescription(scheme.getDescription());
-      populateModeRefs(scheme.getPricedModeSelection(), xmlScheme::setModerefs, xmlScheme::setExemptmoderefs);
+      populateModeRefs(scheme.getPricedModeInfo(), xmlScheme::setModerefs, xmlScheme::setExemptmoderefs);
       populatePricedLinkSegments(xmlScheme, scheme.getLinkSegmentCoverage());
       xmlScheme.setSections(createXmlSections(scheme.getSections()));
       xmlScheme.setPricing(createXmlStartWithPerKmPricing(scheme.getPricing()));
@@ -510,7 +510,7 @@ public class PlanitNetworkPricingWriter extends PlanitWriterImpl<NetworkPricing>
       xmlScheme.setExternalid(scheme.hasExternalId() ? scheme.getExternalId() : null);
       xmlScheme.setName(scheme.getName());
       xmlScheme.setDescription(scheme.getDescription());
-      populateModeRefs(scheme.getPricedModeSelection(), xmlScheme::setModerefs, xmlScheme::setExemptmoderefs);
+      populateModeRefs(scheme.getPricedModeInfo(), xmlScheme::setModerefs, xmlScheme::setExemptmoderefs);
       xmlScheme.setTollroadrefs(toTollRoadRefs(scheme.getTollRoads()));
       xmlScheme.setSections(createXmlSections(scheme.getSections()));
       xmlScheme.setPricing(createXmlStartWithPerKmPricing(scheme.getPricing()));
@@ -539,7 +539,7 @@ public class PlanitNetworkPricingWriter extends PlanitWriterImpl<NetworkPricing>
       xmlScheme.setExternalid(scheme.hasExternalId() ? scheme.getExternalId() : null);
       xmlScheme.setName(scheme.getName());
       xmlScheme.setDescription(scheme.getDescription());
-      populateModeRefs(scheme.getPricedModeSelection(), xmlScheme::setModerefs, xmlScheme::setExemptmoderefs);
+      populateModeRefs(scheme.getPricedModeInfo(), xmlScheme::setModerefs, xmlScheme::setExemptmoderefs);
       xmlScheme.setTollroadrefs(toTollRoadRefs(scheme.getTollRoads()));
       xmlScheme.setGates(createXmlGates(scheme.getGates()));
       xmlScheme.setPricing(createXmlFromToGatesPricing(scheme.getPricing()));
@@ -565,7 +565,7 @@ public class PlanitNetworkPricingWriter extends PlanitWriterImpl<NetworkPricing>
       xmlCap.setAmount(toBigDecimalOrNull(cap.getAmountInCurrency()));
       xmlCap.setActivateabovecount(cap.getAmountInCurrency() == null ? cap.getActivateAboveCount() : null);
       xmlCap.setPer(XmlEnumConversionUtil.planitToXmlCapPeriod(cap.getPeriod()));
-      populateModeRefs(cap.getPricedModeSelection(), xmlCap::setModerefs, null);
+      populateModeRefs(cap.getPricedModeInfo(), xmlCap::setModerefs, null);
       if (cap.getSchemes().size() == 1) {
         xmlCapsOf.get(cap.getSchemes().get(0)).add(xmlCap);
       } else {

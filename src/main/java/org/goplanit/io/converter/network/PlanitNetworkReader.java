@@ -847,7 +847,7 @@ public class PlanitNetworkReader extends NetworkReaderImpl {
         LOGGER.warning(String.format("DISCARD: Toll road %s has an id used before in the network", xmlId));
         continue;
       }
-      var pricedModes = ModeXmlUtils.findPricedModeSelection("Toll road " + xmlId, xmlTollRoad.getPricedmoderefs(),
+      var pricedModes = ModeXmlUtils.findPricedModeInfo("Toll road " + xmlId, xmlTollRoad.getPricedmoderefs(),
           xmlTollRoad.getPricedexemptmoderefs(), (refs, unknownRef) -> findBySourceIds(Mode.class, refs, unknownRef),
           LOGGER);
       if(pricedModes == null){

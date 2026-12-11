@@ -97,12 +97,12 @@ public class TollRoadsReaderWriterTest extends NetworkReaderWriterTestBase {
     assertEquals(List.of("0", "1"), linkSegmentIds(m4));
     assertEquals("M4", m4.getName());
     assertEquals("way 7", m4.getExternalId());
-    assertTrue(m4.getPricedModeSelection().isUnspecified());
+    assertTrue(m4.getPricedModeInfo().isImplicitlyPriced());
     assertEquals(Set.of("car", "hgv", "motor_bike"), xmlIds(m4.findPricedModes(layer.getSupportedModes())));
     assertEquals(Set.of("hgv"),
-        xmlIds(byXmlId(layer.getTollRoads(), "trucks").getPricedModeSelection().getPricedModes()));
+        xmlIds(byXmlId(layer.getTollRoads(), "trucks").getPricedModeInfo().getPricedModes()));
     var ramp = byXmlId(layer.getTollRoads(), "ramp");
-    assertEquals(Set.of("motor_bike"), xmlIds(ramp.getPricedModeSelection().getExemptedModes()));
+    assertEquals(Set.of("motor_bike"), xmlIds(ramp.getPricedModeInfo().getExemptedModes()));
     assertEquals(Set.of("car", "hgv"), xmlIds(ramp.findPricedModes(layer.getSupportedModes())));
     assertEquals(0, readerWarnings.getCount());
   }
@@ -122,7 +122,7 @@ public class TollRoadsReaderWriterTest extends NetworkReaderWriterTestBase {
     assertEquals(2, layer[0].getTollRoads().size());
     assertEquals(List.of("0"), linkSegmentIds(byXmlId(layer[0].getTollRoads(), "a")));
     assertEquals(Set.of("hgv"),
-        xmlIds(byXmlId(layer[0].getTollRoads(), "unknownmode").getPricedModeSelection().getPricedModes()));
+        xmlIds(byXmlId(layer[0].getTollRoads(), "unknownmode").getPricedModeInfo().getPricedModes()));
     assertNull(byXmlId(layer[0].getTollRoads(), "both"));
     assertNull(byXmlId(layer[0].getTollRoads(), "nothing"));
     assertNull(byXmlId(layer[0].getTollRoads(), "taken"));
@@ -151,10 +151,10 @@ public class TollRoadsReaderWriterTest extends NetworkReaderWriterTestBase {
         assertEquals(linkSegmentIds(written), linkSegmentIds(read));
         assertEquals(written.getName(), read.getName());
         assertEquals(written.getExternalId(), read.getExternalId());
-        assertEquals(xmlIds(written.getPricedModeSelection().getPricedModes()),
-            xmlIds(read.getPricedModeSelection().getPricedModes()));
-        assertEquals(xmlIds(written.getPricedModeSelection().getExemptedModes()),
-            xmlIds(read.getPricedModeSelection().getExemptedModes()));
+        assertEquals(xmlIds(written.getPricedModeInfo().getPricedModes()),
+            xmlIds(read.getPricedModeInfo().getPricedModes()));
+        assertEquals(xmlIds(written.getPricedModeInfo().getExemptedModes()),
+            xmlIds(read.getPricedModeInfo().getExemptedModes()));
       }
       var m4 = writtenTollRoad(Files.readString(TOLL_ROADS_PATH.resolve("network.xml")), "m4");
       assertFalse(m4.contains("pricedmoderefs"));
@@ -181,10 +181,10 @@ public class TollRoadsReaderWriterTest extends NetworkReaderWriterTestBase {
       for (var written : original.getTollRoads()) {
         var read = byXmlId(readBack.getTollRoads(), String.valueOf(written.getId()));
         assertNotNull(read, written.getXmlId());
-        assertEquals(xmlIds(written.getPricedModeSelection().getPricedModes()),
-            xmlIds(read.getPricedModeSelection().getPricedModes()));
-        assertEquals(xmlIds(written.getPricedModeSelection().getExemptedModes()),
-            xmlIds(read.getPricedModeSelection().getExemptedModes()));
+        assertEquals(xmlIds(written.getPricedModeInfo().getPricedModes()),
+            xmlIds(read.getPricedModeInfo().getPricedModes()));
+        assertEquals(xmlIds(written.getPricedModeInfo().getExemptedModes()),
+            xmlIds(read.getPricedModeInfo().getExemptedModes()));
       }
       assertEquals(0, readerWarnings.getCount());
     } finally {

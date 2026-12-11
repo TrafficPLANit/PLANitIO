@@ -201,8 +201,8 @@ public class NetworkPricingReaderWriterTest extends NetworkReaderWriterTestBase 
     assertEquals(written.getActivateAboveCount(), readBack.getActivateAboveCount());
     assertEquals(written.getPeriod(), readBack.getPeriod());
     assertEquals(xmlIds(written.getSchemes()), xmlIds(readBack.getSchemes()));
-    assertEquals(xmlIds(written.getPricedModeSelection().getPricedModes()),
-        xmlIds(readBack.getPricedModeSelection().getPricedModes()));
+    assertEquals(xmlIds(written.getPricedModeInfo().getPricedModes()),
+        xmlIds(readBack.getPricedModeInfo().getPricedModes()));
   }
 
   /**
