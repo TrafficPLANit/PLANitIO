@@ -13,9 +13,18 @@ import java.time.LocalTime;
 import java.util.function.Function;
 import java.util.logging.Logger;
 
+/**
+ * Utilities to add time periods to and parse time periods from the PLANit XML demands
+ */
 public class TimePeriodXmlUtils {
 
   private static final Logger LOGGER = Logger.getLogger(TimePeriodXmlUtils.class.getCanonicalName());
+
+  /**
+   * Default constructor
+   */
+  public TimePeriodXmlUtils() {
+  }
 
   /**
    * Add a time period to the XML container element
