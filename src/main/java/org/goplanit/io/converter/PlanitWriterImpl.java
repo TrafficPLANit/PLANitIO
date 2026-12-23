@@ -5,9 +5,8 @@ import org.goplanit.io.xml.util.PlanitSchema;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.id.IdMapperType;
 import org.goplanit.xml.utils.JAXBUtils;
+import org.goplanit.utils.misc.FileUtils;
 
-import java.io.File;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.logging.Logger;
@@ -54,19 +53,9 @@ public abstract class PlanitWriterImpl<T> extends CrsWriterImpl<T>{
     Path outputDir = Paths.get(xmlWriterSettings.getOutputDirectory());
     Path outputPath = Paths.get(xmlWriterSettings.getOutputDirectory(), xmlWriterSettings.getFileName());
     
-    /* try to create the directory if it does not exist */
-    
-    try { 
-      if(!Files.exists(outputDir)) {
-        // Files.createDirectory(outputDir.toAbsolutePath().normalize()); //<- preferred but for some
-        // reason doesn't always work with more than one subdir missing
-        new File(outputDir.toAbsolutePath().normalize().toString()).mkdirs();
-      }
-    }catch(Exception e) {      
-      LOGGER.severe(e.getMessage());
-      throw new PlanItRunTimeException(String.format("Unable to create output directory for %s",
-          Paths.get(xmlWriterSettings.getOutputDirectory()).toAbsolutePath()));
-    }
+    /* create the directory, and any missing above it, if it does not exist */
+    PlanItRunTimeException.throwIf(!FileUtils.createDirectoryFrom(outputDir.toAbsolutePath().normalize().toString()),
+        "Unable to create output directory for %s", outputDir.toAbsolutePath());
     
     try {      
       JAXBUtils.marshalAndNormalize(

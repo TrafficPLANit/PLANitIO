@@ -24,13 +24,13 @@ import org.goplanit.utils.mode.Mode;
 import org.goplanit.utils.time.TimePeriod;
 import org.goplanit.xml.generated.v2.*;
 import org.goplanit.xml.utils.JAXBUtils;
+import org.goplanit.utils.misc.FileUtils;
 
 import javax.xml.datatype.DatatypeConfigurationException;
 import javax.xml.datatype.DatatypeFactory;
 import javax.xml.datatype.XMLGregorianCalendar;
 import java.io.File;
 import java.math.BigInteger;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
@@ -319,10 +319,8 @@ public class PlanItOutputFormatter extends CsvFileOutputFormatter
     try {
 
       Path absoluteDir = Path.of(outputDirectory).toAbsolutePath();
-      File dirAsFile = absoluteDir.toFile();
-      if (!dirAsFile.isDirectory()) {
-        Files.createDirectories(absoluteDir);
-      }
+      PlanItRunTimeException.throwIf(!FileUtils.createDirectoryFrom(absoluteDir.toString()),
+          "Unable to create output directory %s", absoluteDir);
       if (resetDirectory) {
         purgeDirectory(absoluteDir.toFile());
       }
