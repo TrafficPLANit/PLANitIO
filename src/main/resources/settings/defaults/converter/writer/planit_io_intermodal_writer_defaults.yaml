@@ -1,0 +1,54 @@
+# The kind of these settings and the version of their keys
+planitIoWriterSettings: 1
+# --- standard ---
+# The country written for, by its full English name, such as Australia, whose projected coordinate reference system is
+# written in when destinationCrs is not given
+country: global
+# The coordinate reference system to write in, by its code, such as EPSG:28356; when not given, that of the country,
+# else that of the data read
+# destinationCrs:
+# The folder to write to, relative to this settings file
+# outputDirectory:
+# --- uncommon ---
+# The pattern numbers are written with, such as #.###, as Java's DecimalFormat reads it
+decimalFormat: '#0.00######'
+# --- rare ---
+# The character between the x and the y of one coordinate, such as a comma
+commaSeparator: ','
+# The character between the whole part and the decimals of a number, such as a point
+decimalSeparator: .
+# The character between two coordinates of a line or polygon, such as a space
+tupleSeparator: ' '
+intermodal:
+  # The settings of the writers held, each a settings file relative to this file, its keys, or a list of both
+  # --- standard ---
+  network:
+    # The settings of the network writer: a settings file relative to this file, its keys, or a list of both
+    # --- standard ---
+    # The name of the file to write, in the output directory, such as roads.xml
+    fileName: network.xml
+  zoning:
+    # The settings of the zoning writer: a settings file relative to this file, its keys, or a list of both
+    # --- standard ---
+    # The name of the file to write, in the output directory, such as roads.xml
+    fileName: zoning.xml
+    # --- uncommon ---
+    # Leave out the zones without a connectoid, logging each one
+    removeDanglingZones: true
+  # --- uncommon ---
+  routedServices:
+    # The settings of the routed services writer: a settings file relative to this file, its keys, or a list of both
+    # --- standard ---
+    # The name of the file to write, in the output directory, such as roads.xml
+    fileName: routed_services.xml
+    # --- uncommon ---
+    # The time unit trip frequencies are written per: HOUR, MINUTE, SECOND or MILLISECOND
+    tripFrequencyTimeUnit: HOUR
+    # --- rare ---
+    # Log each routed service left out for having no trips
+    logServicesWithoutTrips: false
+  serviceNetwork:
+    # The settings of the service network writer: a settings file relative to this file, its keys, or a list of both
+    # --- standard ---
+    # The name of the file to write, in the output directory, such as roads.xml
+    fileName: service_network.xml

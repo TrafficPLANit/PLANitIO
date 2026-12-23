@@ -62,7 +62,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class PlanitXmlSettingsFilesTest {
 
   /**
-   * One kind of reader or writer settings, with its two files: every key not at its default, and the global defaults
+   * One kind of reader or writer settings, with its two files: every key not at its default, a test file, and its full
+   * defaults file, shipped in the jar
    *
    * @param <S> the type of the settings
    */
@@ -80,8 +81,8 @@ public class PlanitXmlSettingsFilesTest {
     /** the file setting every key to a value other than its default */
     private final Path everyKeyNotDefaultFile;
 
-    /** the file of every key at its global default */
-    private final Path globalDefaultsFile;
+    /** the full defaults file: every key at its global default */
+    private final Path defaultsFile;
 
     /**
      * Constructor
@@ -90,15 +91,16 @@ public class PlanitXmlSettingsFilesTest {
      * @param atDefaults makes the settings at their defaults
      * @param reset resets the settings
      * @param everyKeyNotDefaultPrefix of the file of every key not at its default in the settings folder
-     * @param globalDefaultsPrefix of the file of the global defaults in the settings folder
+     * @param defaultsName of the full defaults file in the defaults folder, without {@code _defaults.yaml}, such as
+     *     {@code reader/planit_io_network_reader}
      */
     private SettingsKind(Function<List<SettingsSource>, S> fromYaml, Supplier<S> atDefaults, Consumer<S> reset,
-        String everyKeyNotDefaultPrefix, String globalDefaultsPrefix) {
+        String everyKeyNotDefaultPrefix, String defaultsName) {
       this.fromYaml = fromYaml;
       this.atDefaults = atDefaults;
       this.reset = reset;
       this.everyKeyNotDefaultFile = SETTINGS_DIR.resolve(everyKeyNotDefaultPrefix + "_every_key_not_default.yaml");
-      this.globalDefaultsFile = SETTINGS_DIR.resolve(globalDefaultsPrefix + "_global_defaults.yaml");
+      this.defaultsFile = DEFAULTS_DIR.resolve(defaultsName + DEFAULTS_FILE_SUFFIX);
     }
 
     /**
@@ -117,6 +119,16 @@ public class PlanitXmlSettingsFilesTest {
   /** the folder of the settings files of each kind, absolute so a relative output directory in them resolves to one */
   private static final Path SETTINGS_DIR = Path.of("src", "test", "resources", "settings").toAbsolutePath();
 
+  /**
+   * the folder of the full defaults files shipped in the jar, those of the readers in {@code reader}, those of the
+   * writers in {@code writer}
+   */
+  private static final Path DEFAULTS_DIR =
+      Path.of("src", "main", "resources", "settings", "defaults", "converter").toAbsolutePath();
+
+  /** what the name of each full defaults file ends with */
+  private static final String DEFAULTS_FILE_SUFFIX = "_defaults.yaml";
+
   /** a folder holding a network, a zoning, a service network and routed services, each in a file of its own */
   private static final Path CONVERTER_TEST_INPUT =
       Path.of("src", "test", "resources", "testcases", "converter_test", "input");
@@ -132,8 +144,8 @@ public class PlanitXmlSettingsFilesTest {
   private static final String WRITER_HEADER = "planitIoWriterSettings: 1\n";
 
   /**
-   * prefix of the files of every reader, all taking the same keys and defaults, every one of them at the top level, so
-   * one file without a section serves each
+   * prefix of the file of every key not at its default of every reader, all taking the same keys, every one of them at
+   * the top level, so one test file without a section serves each; each reader has a full defaults file of its own
    */
   private static final String READER_FILES = "planit_io_reader";
 
@@ -143,44 +155,47 @@ public class PlanitXmlSettingsFilesTest {
    */
   private static final List<SettingsKind<?>> SETTINGS_KINDS = List.of(
       new SettingsKind<>(PlanitNetworkReaderSettings::createFromYaml,
-          PlanitNetworkReaderSettings::new, PlanitNetworkReaderSettings::reset, READER_FILES, READER_FILES),
+          PlanitNetworkReaderSettings::new, PlanitNetworkReaderSettings::reset, READER_FILES,
+          "reader/planit_io_network_reader"),
       new SettingsKind<>(PlanitZoningReaderSettings::createFromYaml,
-          PlanitZoningReaderSettings::new, PlanitZoningReaderSettings::reset, READER_FILES, READER_FILES),
+          PlanitZoningReaderSettings::new, PlanitZoningReaderSettings::reset, READER_FILES,
+          "reader/planit_io_zoning_reader"),
       new SettingsKind<>(PlanitDemandsReaderSettings::createFromYaml,
-          PlanitDemandsReaderSettings::new, PlanitDemandsReaderSettings::reset, READER_FILES, READER_FILES),
+          PlanitDemandsReaderSettings::new, PlanitDemandsReaderSettings::reset, READER_FILES,
+          "reader/planit_io_demands_reader"),
       new SettingsKind<>(PlanitDiscreteDemandsReaderSettings::createFromYaml,
           PlanitDiscreteDemandsReaderSettings::new, PlanitDiscreteDemandsReaderSettings::reset, READER_FILES,
-          READER_FILES),
+          "reader/planit_io_discrete_demands_reader"),
       new SettingsKind<>(PlanitServiceNetworkReaderSettings::createFromYaml,
           PlanitServiceNetworkReaderSettings::new, PlanitServiceNetworkReaderSettings::reset, READER_FILES,
-          READER_FILES),
+          "reader/planit_io_service_network_reader"),
       new SettingsKind<>(PlanitRoutedServicesReaderSettings::createFromYaml,
           PlanitRoutedServicesReaderSettings::new, PlanitRoutedServicesReaderSettings::reset, READER_FILES,
-          READER_FILES),
+          "reader/planit_io_routed_services_reader"),
       new SettingsKind<>(PlanitNetworkPricingReaderSettings::createFromYaml,
           PlanitNetworkPricingReaderSettings::new, PlanitNetworkPricingReaderSettings::reset, READER_FILES,
-          READER_FILES),
+          "reader/planit_io_network_pricing_reader"),
       new SettingsKind<>(PlanitNetworkWriterSettings::createFromYaml,
           PlanitNetworkWriterSettings::new, PlanitNetworkWriterSettings::reset, "planit_io_network_writer",
-          "planit_io_network_writer"),
+          "writer/planit_io_network_writer"),
       new SettingsKind<>(PlanitServiceNetworkWriterSettings::createFromYaml,
           PlanitServiceNetworkWriterSettings::new, PlanitServiceNetworkWriterSettings::reset,
-          "planit_io_service_network_writer", "planit_io_service_network_writer"),
+          "planit_io_service_network_writer", "writer/planit_io_service_network_writer"),
       new SettingsKind<>(PlanitDiscreteDemandsWriterSettings::createFromYaml,
           PlanitDiscreteDemandsWriterSettings::new, PlanitDiscreteDemandsWriterSettings::reset,
-          "planit_io_discrete_demands_writer", "planit_io_discrete_demands_writer"),
+          "planit_io_discrete_demands_writer", "writer/planit_io_discrete_demands_writer"),
       new SettingsKind<>(PlanitNetworkPricingWriterSettings::createFromYaml,
           PlanitNetworkPricingWriterSettings::new, PlanitNetworkPricingWriterSettings::reset,
-          "planit_io_network_pricing_writer", "planit_io_network_pricing_writer"),
+          "planit_io_network_pricing_writer", "writer/planit_io_network_pricing_writer"),
       new SettingsKind<>(PlanitZoningWriterSettings::createFromYaml,
           PlanitZoningWriterSettings::new, PlanitZoningWriterSettings::reset, "planit_io_zoning_writer",
-          "planit_io_zoning_writer"),
+          "writer/planit_io_zoning_writer"),
       new SettingsKind<>(PlanitDemandsWriterSettings::createFromYaml,
           PlanitDemandsWriterSettings::new, PlanitDemandsWriterSettings::reset, "planit_io_demands_writer",
-          "planit_io_demands_writer"),
+          "writer/planit_io_demands_writer"),
       new SettingsKind<>(PlanitRoutedServicesWriterSettings::createFromYaml,
           PlanitRoutedServicesWriterSettings::new, PlanitRoutedServicesWriterSettings::reset,
-          "planit_io_routed_services_writer", "planit_io_routed_services_writer"));
+          "planit_io_routed_services_writer", "writer/planit_io_routed_services_writer"));
 
   /** the logger, giving the log output PLANit's format */
   private static Logger LOGGER = null;
@@ -233,15 +248,21 @@ public class PlanitXmlSettingsFilesTest {
   }
 
   /**
-   * For each reader and writer, the settings at their defaults write the file of the global defaults, and so do
-   * settings made from that file
+   * For each reader and writer, the intermodal ones included, the settings at their defaults write their full defaults
+   * file, shipped in the jar, as one file, and so do settings made from that file
    */
   @Test
   public void fileWrittenBySettingsAtTheirDefaults() throws IOException {
     for (var kind : SETTINGS_KINDS) {
       SettingsYamlAssertionUtils.assertFileWrittenBySettingsAtTheirDefaults(
-          kind.fromYaml, kind.atDefaults.get(), kind.globalDefaultsFile, tempDir);
+          kind.fromYaml, kind.atDefaults.get(), kind.defaultsFile, tempDir);
     }
+    SettingsYamlAssertionUtils.assertFileWrittenBySettingsAtTheirDefaults(
+        PlanitIntermodalReaderSettings::createFromYaml, new PlanitIntermodalReaderSettings(),
+        DEFAULTS_DIR.resolve("reader/planit_io_intermodal_reader_defaults.yaml"), tempDir.resolve("intermodal_reader"));
+    SettingsYamlAssertionUtils.assertFileWrittenBySettingsAtTheirDefaults(
+        PlanitIntermodalWriterSettings::createFromYaml, new PlanitIntermodalWriterSettings(),
+        DEFAULTS_DIR.resolve("writer/planit_io_intermodal_writer_defaults.yaml"), tempDir.resolve("intermodal_writer"));
   }
 
   /**
