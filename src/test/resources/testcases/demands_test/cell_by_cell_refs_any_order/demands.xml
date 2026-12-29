@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- cell-by-cell matrix with refs, in any order and sparse -->
+<macroscopicdemand xmlns="http://goplanit.org/v2">
+  <id>d1</id>
+  <demandconfiguration>
+    <timeperiods><timeperiod id="am"><duration unit="h">1</duration></timeperiod></timeperiods>
+  </demandconfiguration>
+  <oddemands>
+    <odcellbycellmatrix timeperiodref="am">
+      <o ref="c"><d ref="b">6</d><d ref="a">5</d></o>
+      <o ref="a"><d ref="c">2</d><d ref="b">1</d></o>
+    </odcellbycellmatrix>
+  </oddemands>
+</macroscopicdemand>

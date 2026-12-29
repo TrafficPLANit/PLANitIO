@@ -23,6 +23,7 @@ PLANitIO  Releases
 #56 Without user classes, the default user class adopts the network's single mode whatever its id, and logs which mode it adopts; it referred to mode id 1
 #57 A user class without a mode adopts the network's single mode, and logs which; it always failed to read
 #58 A user class without a traveller type adopts the single traveller type defined, and logs which; it got none, and writing the demands back failed
+#59 A cell-by-cell OD matrix without refs takes the OD zones in the order the zoning lists them; it read as all zeros. A ref naming no OD zone, or a mix of elements with and without refs, now fails reading instead of dropping the demand
 
 ## 0.4.0
 

@@ -214,4 +214,71 @@ public class DemandsReaderTest {
     assertTrue(cause.getMessage().contains("User class u1 has no traveller type specified, but more than one " +
         "traveller type possible"), cause.getMessage());
   }
+
+  /**
+   * Read the test case's demands for its single time period and mode, as values by origin and destination zone XML
+   * id, written as "origin>destination", leaving out zero values
+   *
+   * @param testCase directory name under demands_test
+   * @return non-zero demand values
+   */
+  private static java.util.Map<String, Double> readNonZeroOdValues(String testCase) {
+    var directory = Path.of(DEMANDS_TEST_PATH.toString(), testCase).toString();
+    MacroscopicNetwork network = PlanitNetworkReaderFactory.create(directory).read();
+    var zoning = PlanitZoningReaderFactory.create(directory, network).read();
+    var demands = PlanitDemandsReaderFactory.create(directory, network, zoning).read();
+
+    var timePeriod = demands.timePeriods.getFirst();
+    var odDemands = demands.get(demands.userClasses.getFirst().getMode(), timePeriod);
+    var values = new java.util.TreeMap<String, Double>();
+    for (var origin : zoning.getOdZones()) {
+      for (var destination : zoning.getOdZones()) {
+        double value = odDemands.getValue(origin, destination);
+        if (value != 0) {
+          values.put(origin.getXmlId() + ">" + destination.getXmlId(), value);
+        }
+      }
+    }
+    return values;
+  }
+
+  /** the deepest cause's message of a failure to read the test case's demands */
+  private static String readFailureMessage(String testCase) {
+    var exception = assertThrows(PlanItRunTimeException.class, () -> readDemands(testCase, null));
+    Throwable cause = exception;
+    while (cause.getCause() != null) {
+      cause = cause.getCause();
+    }
+    return cause.getMessage();
+  }
+
+  /** A cell-by-cell matrix without refs takes the OD zones in the order the zoning lists them */
+  @Test
+  public void cellByCellMatrixWithoutRefsFollowsZoningOrder() {
+    assertEquals(java.util.Map.of("a>b", 1.0, "a>c", 2.0, "b>a", 3.0, "b>c", 4.0, "c>a", 5.0, "c>b", 6.0),
+        readNonZeroOdValues("cell_by_cell_no_refs"));
+  }
+
+  /** A cell-by-cell matrix with refs can list zones in any order and leave cells out */
+  @Test
+  public void cellByCellMatrixWithRefsInAnyOrder() {
+    assertEquals(java.util.Map.of("a>b", 1.0, "a>c", 2.0, "c>a", 5.0, "c>b", 6.0),
+        readNonZeroOdValues("cell_by_cell_refs_any_order"));
+  }
+
+  /**
+   * A cell-by-cell matrix is refused when a ref names no zone, when rows with and without refs are mixed, and when
+   * a matrix without refs does not have a row for each zone
+   */
+  @Test
+  public void cellByCellMatrixRefusedWhenRefsDoNotIdentifyZones() {
+    var message = readFailureMessage("cell_by_cell_unknown_ref");
+    assertTrue(message.contains("destination ref x names no OD zone") && message.contains("am"), message);
+
+    message = readFailureMessage("cell_by_cell_mixed_refs");
+    assertTrue(message.contains("either every <o> has a ref or none has"), message);
+
+    message = readFailureMessage("cell_by_cell_no_refs_row_missing");
+    assertTrue(message.contains("2 <o> elements without ref") && message.contains("3 OD zones"), message);
+  }
 }

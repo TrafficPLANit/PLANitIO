@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 import static org.goplanit.io.converter.demands.TimePeriodXmlUtils.parseTimePeriod;
 
@@ -352,44 +353,90 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
   
   
   /**
+   * Check the refs of a cell-by-cell matrix's origin elements, or of one row's destination elements: either all have
+   * a ref, or none has and there is one element per OD zone
+   *
+   * @param refs of the elements, null where absent
+   * @param elementName for messages, such as {@code <o>}
+   * @param scope of the elements for messages, such as "matrix"
+   * @param numberOfZones number of OD zones
+   * @param matrixLabel describing the matrix for messages
+   * @return true when the elements have refs, false when they are in zone order
+   */
+  private static boolean cellByCellElementsHaveRefs(
+      List<String> refs, String elementName, String scope, int numberOfZones, String matrixLabel) {
+    long withRef = refs.stream().filter(ref -> ref != null).count();
+    PlanItRunTimeException.throwIf(withRef != 0 && withRef != refs.size(),
+        "%s: in a %s, either every %s has a ref or none has", matrixLabel, scope, elementName);
+    if (withRef == 0) {
+      PlanItRunTimeException.throwIf(refs.size() != numberOfZones,
+          "%s: %d %s elements without ref in %s, one for each of the %d OD zones required",
+          matrixLabel, refs.size(), elementName, scope, numberOfZones);
+    }
+    return withRef != 0;
+  }
+
+  /**
+   * Find the zone a cell-by-cell matrix element refers to
+   *
+   * @param xmlIdZoneMap OD zones by XML id
+   * @param ref to find
+   * @param role origin or destination, for messages
+   * @param matrixLabel describing the matrix for messages
+   * @return zone, an exception is thrown when no OD zone has this XML id
+   */
+  private static Zone findCellByCellZone(
+      MapWrapper<String, OdZone> xmlIdZoneMap, String ref, String role, String matrixLabel) {
+    final Zone zone = xmlIdZoneMap.get(ref);
+    PlanItRunTimeException.throwIf(zone == null, "%s: %s ref %s names no OD zone", matrixLabel, role, ref);
+    return zone;
+  }
+
+  /**
    * Update the demand matrix object from a generated OD matrix
    *
    * @param xmlOdMatrix XMLElementOdMatrix object generated from the input XML
    * @param pcu number of PCUs for current mode of travel
    * @param odDemandMatrix ODDemandMatrix object to be updated
    * @param zones to collect zone instances from when needed
+   * @param matrixLabel describing the matrix, its time period and user class, for messages
    */
   private void populateDemandMatrix(
       final XMLElementOdMatrix xmlOdMatrix,
           final double pcu,
           OdDemandMatrix odDemandMatrix,
-          Zones<OdZone> zones) {
+          Zones<OdZone> zones,
+          String matrixLabel) {
     
     @SuppressWarnings("unchecked")
     MapWrapper<String, OdZone> xmlIdZoneMap =
         (MapWrapper<String, OdZone>) getSourceIdContainer(OdZone.getOdZoneIdClass());
     if (xmlOdMatrix instanceof XMLElementOdCellByCellMatrix) {
-      
-      /* cell-by-cell matrix */
-      final var o = ((XMLElementOdCellByCellMatrix) xmlOdMatrix).getOS();
-      for (final var xmlOriginZone : o) {
-        final Zone originZone = xmlIdZoneMap.get(xmlOriginZone.getRef());
-        if(originZone == null){
-          LOGGER.severe("Referenced origin (%s) in demand could not be found in zoning, ignoring demand," +
-                  " this shouldn't happen");
-          continue;
+
+      /* cell-by-cell matrix, with refs or, without, in the order the zoning lists the OD zones */
+      final var zonesInOrder = new ArrayList<Zone>(zones.size());
+      zones.forEach(zonesInOrder::add);
+      final var xmlOrigins = ((XMLElementOdCellByCellMatrix) xmlOdMatrix).getOS();
+      final boolean originsByRef = cellByCellElementsHaveRefs(
+          xmlOrigins.stream().map(xmlOrigin -> xmlOrigin.getRef()).collect(Collectors.toList()),
+          "<o>", "matrix", zonesInOrder.size(), matrixLabel);
+      for (int originIndex = 0; originIndex < xmlOrigins.size(); ++originIndex) {
+        final var xmlOrigin = xmlOrigins.get(originIndex);
+        final Zone originZone = originsByRef ?
+            findCellByCellZone(xmlIdZoneMap, xmlOrigin.getRef(), "origin", matrixLabel) : zonesInOrder.get(originIndex);
+
+        final var xmlDestinations = xmlOrigin.getDS();
+        final boolean destinationsByRef = cellByCellElementsHaveRefs(
+            xmlDestinations.stream().map(xmlDestination -> xmlDestination.getRef()).collect(Collectors.toList()),
+            "<d>", "row of origin " + originZone.getXmlId(), zonesInOrder.size(), matrixLabel);
+        for (int destinationIndex = 0; destinationIndex < xmlDestinations.size(); ++destinationIndex) {
+          final var xmlDestination = xmlDestinations.get(destinationIndex);
+          final Zone destinationZone = destinationsByRef ?
+              findCellByCellZone(xmlIdZoneMap, xmlDestination.getRef(), "destination", matrixLabel) :
+              zonesInOrder.get(destinationIndex);
+          odDemandMatrix.setValue(originZone, destinationZone, xmlDestination.getValue() * pcu);
         }
-        for (final var xmlDestinationZone : xmlOriginZone.getDS()) {
-          final Zone destinationZone = xmlIdZoneMap.get(xmlDestinationZone.getRef());
-          if(destinationZone == null){
-            LOGGER.severe("Referenced destination (%s) in demand could not be found in zoning, ignoring " +
-                    "demand, this shouldn't happen");
-            continue;
-          }
-          final double demand = xmlDestinationZone.getValue() * pcu;
-          odDemandMatrix.setValue(originZone, destinationZone, demand);                    
-        }        
-      }      
+      }
     } else if (xmlOdMatrix instanceof XMLElementOdRowMatrix) {
       
       /* od row matrix */
@@ -520,7 +567,9 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
       var odZones = getReferenceZoning().getOdZones();
       OdDemandMatrix odDemandMatrix = new OdDemandMatrix(odZones);
       /* populate */
-      populateDemandMatrix(xmlOdMatrix, mode.getPcu(), odDemandMatrix, odZones);
+      var matrixLabel = String.format("OD matrix of time period %s and user class %s",
+          timePeriod.getXmlId(), userClass.getXmlId());
+      populateDemandMatrix(xmlOdMatrix, mode.getPcu(), odDemandMatrix, odZones, matrixLabel);
       /* register */
       OdDemands duplicate = demands.registerOdDemandPcuHour(timePeriod, mode, odDemandMatrix);
       if(duplicate != null) {
