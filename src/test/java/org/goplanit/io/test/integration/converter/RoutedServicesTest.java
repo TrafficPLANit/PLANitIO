@@ -163,4 +163,39 @@ public class RoutedServicesTest {
     }
   }
 
+
+  /**
+   * The website's expanded routed services example, on the website's expanded service network example: schedule and
+   * frequency based trips, a departure after midnight, dwell times, a frequency per minute, and the external id of
+   * the routed services as a whole
+   */
+  @Test
+  public void websiteExampleWithScheduleAndFrequencyTrips() {
+    var directory = Path.of(testCasePath.toString(), "service_network_test", "contiguous").toString();
+    MacroscopicNetwork network = PlanitNetworkReaderFactory.create(directory).read();
+    ServiceNetwork serviceNetwork = PlanitServiceNetworkReaderFactory.create(directory, network).read();
+    RoutedServices routedServices = PlanitRoutedServicesReaderFactory.create(directory, serviceNetwork).read();
+
+    assertEquals("rs1", routedServices.getXmlId());
+    assertEquals("timetable_2026", routedServices.getExternalId());
+    assertEquals(1, routedServices.getLayers().size());
+
+    var layer = routedServices.getLayers().getFirst();
+    assertEquals("bus_services", layer.getExternalId());
+    var line4 = layer.streamServices().filter(service -> service.getXmlId().equals("line_4")).findFirst().orElseThrow();
+    assertEquals("4", line4.getName());
+    var schedule = line4.getTripInfo().getScheduleBasedTrips().stream().filter(trip -> trip.getXmlId().equals("scheduled_trips_line_4")).findFirst().orElseThrow();
+    assertEquals(2, schedule.getDepartures().size());
+    assertEquals(2, schedule.getRelativeLegTimingsSize());
+    assertEquals(LocalTime.of(0, 0, 30), schedule.getDefaultDwellTime());
+    var frequency = line4.getTripInfo().getFrequencyBasedTrips().stream().filter(trip -> trip.getXmlId().equals("frequency_based_trips_line_4")).findFirst().orElseThrow();
+    assertEquals(3.0, frequency.getFrequencyPerHour(), Precision.EPSILON_6);
+    assertEquals(2, frequency.getNumberOfLegSegments());
+
+    /* 0.05 per minute is 3 per hour */
+    var opposite = layer.streamServices().filter(service -> service.getXmlId().equals("line_4_opp")).findFirst().orElseThrow();
+    var oppositeFrequency = opposite.getTripInfo().getFrequencyBasedTrips().stream().filter(trip -> trip.getXmlId().equals("frequency_based_trips_line_4_opp")).findFirst().orElseThrow();
+    assertEquals(3.0, oppositeFrequency.getFrequencyPerHour(), Precision.EPSILON_6);
+  }
+
 }

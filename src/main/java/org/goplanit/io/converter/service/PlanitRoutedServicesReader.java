@@ -571,7 +571,13 @@ public class PlanitRoutedServicesReader extends BaseReaderImpl<RoutedServices> i
               "adopting internally generated id %d instead", routedServices.getId()));
       xmlId = String.valueOf(routedServices.getId());
     }
-    routedServices.setXmlId(xmlId);    
+    routedServices.setXmlId(xmlId);
+
+    /* external id */
+    String externalId = xmlParser.getXmlRootElement().getExternalid();
+    if(!StringUtils.isNullOrBlank(externalId)) {
+      routedServices.setExternalId(externalId);
+    }
                   
     try {
       
