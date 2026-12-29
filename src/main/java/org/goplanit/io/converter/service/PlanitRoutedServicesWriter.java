@@ -21,7 +21,6 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.logging.Logger;
-import java.util.stream.Collectors;
 
 import static org.goplanit.utils.unit.Unit.HOUR;
 
@@ -118,7 +117,12 @@ public class PlanitRoutedServicesWriter extends PlanitWriterImpl<RoutedServices>
         LOGGER.warning(String.format("No service leg segments present on frequency based trip (%s), discarded",
                 xmlRoutedTripFrequency.getId()));
       }
-      frequency.setLsrefs(lsRefsList.stream().sorted().collect(Collectors.joining(CharacterUtils.COMMA.toString())));
+      /* in the order travelled, as listed on the trip */
+      frequency.setLsrefs(String.join(CharacterUtils.COMMA.toString(), lsRefsList));
+      String discontinuity = RoutedTripLegOrder.findDiscontinuity(frequencyBasedTrip);
+      if(discontinuity != null) {
+        LOGGER.severe(discontinuity);
+      }
 
       xmlRoutedTripFrequency.setFrequency(frequency);
     }
@@ -177,6 +181,11 @@ public class PlanitRoutedServicesWriter extends PlanitWriterImpl<RoutedServices>
         LOGGER.warning(String.format("No relative leg timings present on schedule based trip (%s), discarded",
                 scheduleBasedTrip.getXmlId()));
         return;
+      }
+
+      String discontinuity = RoutedTripLegOrder.findDiscontinuity(scheduleBasedTrip);
+      if(discontinuity != null) {
+        LOGGER.severe(discontinuity);
       }
 
       var xmlRelTimings = new XMLElementRelativeTimings();

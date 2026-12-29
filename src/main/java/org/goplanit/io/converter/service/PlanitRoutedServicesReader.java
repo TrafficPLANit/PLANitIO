@@ -178,6 +178,13 @@ public class PlanitRoutedServicesReader extends BaseReaderImpl<RoutedServices> i
     
     if(!validTimings) {
       routedTrip.clearRelativeLegTimings();
+      return;
+    }
+
+    /* legs must be listed in the order travelled */
+    String discontinuity = RoutedTripLegOrder.findDiscontinuity(routedTrip);
+    if(discontinuity != null) {
+      throw new PlanItRunTimeException(discontinuity);
     }
   }
 
@@ -208,6 +215,13 @@ public class PlanitRoutedServicesReader extends BaseReaderImpl<RoutedServices> i
         LOGGER.warning(String.format("IGNORE: Unavailable directed leg referenced %s in trip %s",
                 xmlLegRefsArray[index], routedTrip.getXmlId()));
         routedTrip.clearLegs();
+        return;
+      }
+      /* legs must be listed in the order travelled, checked before adding as the trip drops one that does not follow on */
+      String gap = RoutedTripLegOrder.describeGap(
+          routedTrip, routedTrip.hasLegSegments() ? routedTrip.getLastLegSegment() : null, parentLegSegment);
+      if(gap != null) {
+        throw new PlanItRunTimeException(gap);
       }
       routedTrip.addLegSegment(parentLegSegment);
     }

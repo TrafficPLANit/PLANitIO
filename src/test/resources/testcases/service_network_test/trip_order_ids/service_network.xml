@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<servicenetwork xmlns="http://goplanit.org/v2"
+    xmlns:gml="http://www.opengis.net/gml"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://goplanit.org/v2 https://www.goplanit.org/xsd/v2/servicenetworkinput.xsd">
+  <id>sn1</id>
+  <!-- the physical network n1 has a layer road with nodes 1, 2, 8, 9 and 11 in a line, and the links
+       1-2 (link segments 2 from 1 to 2, 1 back), 2-8 (3 and 4), 8-9 (9 and 10) and 9-11 (12 and 13) -->
+  <parentnetwork>n1</parentnetwork>
+  <!-- each service network layer is mapped 1:1 to a layer of the physical network -->
+  <servicenetworklayer id="bus" parentlayerref="road">
+    <!-- service nodes are where services are accessible; their physical nodes follow from their legs:
+         1 lies at node 1, 2 at node 8 and 3 at node 11 -->
+    <servicenodes>
+      <servicenode id="1" externalid="stop_a"/>
+      <servicenode id="2"/>
+      <servicenode id="3"/>
+    </servicenodes>
+    <!-- a leg follows a path on the physical network, given per leg segment by its link segments in order -->
+    <servicelegs>
+      <!-- from node 1 over node 2 to node 8, and back over the link segments of the opposite direction -->
+      <leg id="1" externalid="leg_a" nodearef="1" nodebref="2">
+        <legsegment id="z1" dir="a_b" lsrefs="2,3"/>
+        <legsegment id="z2" dir="b_a" lsrefs="4,1"/>
+      </leg>
+      <!-- from node 8 over node 9 to node 11, in one direction only -->
+      <leg id="2" nodearef="2" nodebref="3">
+        <legsegment id="a3" dir="a_b" lsrefs="9,12"/>
+      </leg>
+    </servicelegs>
+  </servicenetworklayer>
+</servicenetwork>

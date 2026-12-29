@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<routedservices xmlns="http://goplanit.org/v2"
+    xmlns:gml="http://www.opengis.net/gml"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://goplanit.org/v2 https://www.goplanit.org/xsd/v2/routedservicesinput.xsd">
+  <id>rs1</id>
+  <externalid>timetable_2026</externalid>
+  <servicelayers servicenetworkref="sn1">
+    <servicelayer id="rs_bus" externalid="bus_services" servicelayerref="bus">
+      <services moderef="bus">
+        <service id="line_4" externalid="4_out">
+          <name>4</name>
+          <namedescription>city to beach</namedescription>
+          <servicedescription>bus line running from the city to the beach directly</servicedescription>
+          <circular>false</circular>
+          <trips>
+            <!-- both explicitly scheduled trips and frequency based trips, each from service node 1 over 2 to 3 -->
+            <trip id="scheduled_trips_line_4" externalid="some_external_ref">
+              <schedule>
+                <departures>
+                  <departure id="dep1" time="07:00:00"/>
+                  <!-- a departure after midnight of the same service day -->
+                  <departure id="dep2" externalid="night" time="25:10:00"/>
+                </departures>
+                <!-- 30 seconds dwell time at the end of each leg, unless the leg sets its own -->
+                <reltimings dwelltime="00:00:30">
+                  <leg lsref="1" duration="00:03:00" dwelltime="00:01:00"/>
+                  <leg lsref="3" duration="00:04:00"/>
+                </reltimings>
+              </schedule>
+            </trip>
+            <trip id="frequency_based_trips_line_4">
+              <!-- 3 departures per hour -->
+              <frequency lsrefs="3,1" unit="h">3</frequency>
+            </trip>
+          </trips>
+        </service>
+        <!-- and another service in the opposite direction, from service node 2 to 1 -->
+        <service id="line_4_opp">
+          <name>4</name>
+          <namedescription>beach to city</namedescription>
+          <trips>
+            <trip id="scheduled_trips_line_4_opp">
+              <schedule>
+                <departures>
+                  <departure id="1" time="08:00:00"/>
+                  <departure id="2" time="08:50:00"/>
+                </departures>
+                <reltimings>
+                  <leg lsref="2" duration="00:03:00"/>
+                </reltimings>
+              </schedule>
+            </trip>
+            <trip id="frequency_based_trips_line_4_opp">
+              <!-- one departure every 20 minutes, given per minute -->
+              <frequency lsrefs="2" unit="min">0.05</frequency>
+            </trip>
+          </trips>
+        </service>
+      </services>
+    </servicelayer>
+  </servicelayers>
+</routedservices>

@@ -8,6 +8,7 @@ import org.goplanit.io.converter.network.PlanitNetworkReader;
 import org.goplanit.io.converter.network.PlanitNetworkReaderFactory;
 import org.goplanit.io.converter.service.PlanitRoutedServicesReader;
 import org.goplanit.io.converter.service.PlanitRoutedServicesReaderFactory;
+import org.goplanit.io.converter.service.PlanitRoutedServicesWriterFactory;
 import org.goplanit.io.converter.service.PlanitServiceNetworkReader;
 import org.goplanit.io.converter.service.PlanitServiceNetworkReaderFactory;
 import org.goplanit.io.input.PlanItInputBuilder;
@@ -196,6 +197,58 @@ public class RoutedServicesTest {
     var opposite = layer.streamServices().filter(service -> service.getXmlId().equals("line_4_opp")).findFirst().orElseThrow();
     var oppositeFrequency = opposite.getTripInfo().getFrequencyBasedTrips().stream().filter(trip -> trip.getXmlId().equals("frequency_based_trips_line_4_opp")).findFirst().orElseThrow();
     assertEquals(3.0, oppositeFrequency.getFrequencyPerHour(), Precision.EPSILON_6);
+  }
+
+
+  /** read network, service network and routed services in the given directory */
+  private static RoutedServices readRoutedServices(String directory) {
+    MacroscopicNetwork network = PlanitNetworkReaderFactory.create(directory).read();
+    ServiceNetwork serviceNetwork = PlanitServiceNetworkReaderFactory.create(directory, network).read();
+    return PlanitRoutedServicesReaderFactory.create(directory, serviceNetwork).read();
+  }
+
+  /** the XML ids of a frequency based trip's leg segments, in the order listed */
+  private static java.util.List<String> frequencyLegSegmentIds(RoutedServices routedServices, String tripXmlId) {
+    return routedServices.getLayers().getFirst().streamServices()
+        .flatMap(service -> service.getTripInfo().getFrequencyBasedTrips().stream())
+        .filter(trip -> trip.getXmlId().equals(tripXmlId)).findFirst().orElseThrow()
+        .streamLegSegments().map(legSegment -> legSegment.getXmlId()).collect(java.util.stream.Collectors.toList());
+  }
+
+  /** a trip whose leg segments are not in the order travelled is rejected, frequency based or scheduled */
+  @Test
+  public void tripLegSegmentsNotInOrderAreRejected() {
+    for (var caseName : java.util.List.of("trip_not_in_order", "schedule_not_in_order")) {
+      var directory = Path.of(testCasePath.toString(), "service_network_test", caseName).toString();
+      assertThrows(org.goplanit.utils.exceptions.PlanItRunTimeException.class, () -> readRoutedServices(directory),
+          caseName);
+    }
+  }
+
+  /**
+   * Writing keeps a trip's leg segments in the order travelled: the leg segment ids z1, a3 would come out as a3, z1
+   * if sorted, as the writer did for frequency based trips
+   */
+  @Test
+  public void writingKeepsTripLegSegmentOrder() throws Exception {
+    var directory = Path.of(testCasePath.toString(), "service_network_test", "trip_order_ids");
+    var routedServices = readRoutedServices(directory.toString());
+    assertEquals(java.util.List.of("z1", "a3"), frequencyLegSegmentIds(routedServices, "frequency_based_trips_line_4"));
+
+    var outputDirectory = java.nio.file.Files.createTempDirectory("planit_trip_order");
+    try {
+      java.nio.file.Files.copy(directory.resolve("network.xml"), outputDirectory.resolve("network.xml"));
+      java.nio.file.Files.copy(directory.resolve("service_network.xml"), outputDirectory.resolve("service_network.xml"));
+      PlanitRoutedServicesWriterFactory.create(outputDirectory.toString()).write(routedServices);
+      IdGenerator.reset();
+
+      var readBack = readRoutedServices(outputDirectory.toString());
+      assertEquals(java.util.List.of("z1", "a3"), frequencyLegSegmentIds(readBack, "frequency_based_trips_line_4"));
+    } finally {
+      try (var files = java.nio.file.Files.walk(outputDirectory)) {
+        files.sorted(java.util.Comparator.reverseOrder()).forEach(file -> file.toFile().delete());
+      }
+    }
   }
 
 }

@@ -18,6 +18,8 @@ PLANitIO  Releases
 #37 fixed an issue in referencing the xsd schemas in XML output 
 [GENERAL] Files refer to their schema on goplanit.org by schema version, such as https://www.goplanit.org/xsd/v2/, whichever version of PLANit wrote them; the release location they would have used was broken and is removed
 [GENERAL] The routed services reader reads the external id of the routed services as a whole, which the writer already wrote
+[GENERAL] The routed services writer kept a frequency based trip's leg segments sorted by id instead of in the order travelled; it keeps their order now
+[GENERAL] Reading routed services fails when a trip's leg segments are not in the order travelled, each starting at the service node where the previous one ends; writing logs it
 
 ## 0.4.0
 
