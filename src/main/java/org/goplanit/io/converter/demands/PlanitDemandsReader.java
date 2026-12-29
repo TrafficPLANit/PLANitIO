@@ -287,15 +287,14 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
             "travellertyperef value of " + xmlUserclass.getTravellertyperef() + " referenced by user class "
                     + xmlUserclass.getName() + " but not defined");
       }
-      PlanItRunTimeException.throwIf(xmlUserclass.getModeref() == null, "User class %s has no " +
-              "mode specified, but more than one mode possible", xmlUserclass.getId() );
-      
-      /* mode ref */
-      MapWrapper<?, Mode> modesByXmlId = getSourceIdContainer(Mode.class);      
+      /* mode ref, adopting the network's single mode when absent */
       if (xmlUserclass.getModeref() == null) {
         PlanItRunTimeException.throwIf(getReferenceNetwork().getModes().size() > 1, "User class "
                 + xmlUserclass.getId() + " has no mode specified, but more than one mode possible");
-        xmlUserclass.setModeref((String)modesByXmlId.getKeyByValue(modesByXmlId.getFirst()));          
+        var singleMode = getReferenceNetwork().getModes().getFirst();
+        xmlUserclass.setModeref(singleMode.getXmlId());
+        LOGGER.info(String.format("User class %s has no mode, adopts the single mode available in the network: " +
+            "%s (XML id %s)", xmlUserclass.getId(), singleMode.getName(), singleMode.getXmlId()));
       }
       String xmlModeIdRef = xmlUserclass.getModeref();
       Mode userClassMode = getBySourceId(Mode.class, xmlModeIdRef);

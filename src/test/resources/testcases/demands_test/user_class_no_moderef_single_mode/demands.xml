@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- user class without moderef, one mode: the user class adopts it -->
+<macroscopicdemand xmlns="http://goplanit.org/v2">
+  <id>d1</id>
+  <demandconfiguration>
+    <userclasses>
+      <userclass id="u1"><name>car drivers</name></userclass>
+    </userclasses>
+    <timeperiods><timeperiod id="am"><duration unit="h">1</duration></timeperiod></timeperiods>
+  </demandconfiguration>
+  <oddemands>
+    <odrowmatrix timeperiodref="am">
+      <odrow ref="a">0,1,2</odrow>
+      <odrow ref="b">3,0,4</odrow>
+      <odrow ref="c">5,6,0</odrow>
+    </odrowmatrix>
+  </oddemands>
+</macroscopicdemand>
