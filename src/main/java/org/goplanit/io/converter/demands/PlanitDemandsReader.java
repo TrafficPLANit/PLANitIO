@@ -266,6 +266,11 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
               "user classes must be explicitly defined when more than one traveller type is defined");
       
       var xmlUserClass = generateDefaultUserClass();
+      /* the default user class adopts the network's single mode, whatever its XML id */
+      var singleMode = getReferenceNetwork().getModes().getFirst();
+      xmlUserClass.setModeref(singleMode.getXmlId());
+      LOGGER.info(String.format("No user class defined, default user class adopts the single mode available in " +
+          "the network: %s (XML id %s)", singleMode.getName(), singleMode.getXmlId()));
       xmlUserClass.setTravellertyperef(demands.travelerTypes.getFirst().getXmlId());
       xmlUserclasses.getUserclasses().add(xmlUserClass);
     }
