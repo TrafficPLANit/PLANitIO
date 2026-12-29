@@ -301,11 +301,17 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
       PlanItRunTimeException.throwIf(userClassMode == null,"User class %s refers to mode %s " +
               "which has not been defined", xmlUserclass.getId(), xmlModeIdRef );
            
-      /* traveller type ref */
-      String travellerTypeXmlIdRef = (xmlUserclass.getTravellertyperef() == null) ? TravellerType.DEFAULT_XML_ID :
-              xmlUserclass.getTravellertyperef();
-      xmlUserclass.setTravellertyperef(travellerTypeXmlIdRef);
-      TravellerType travellerType = getBySourceId(TravellerType.class, travellerTypeXmlIdRef);
+      /* traveller type ref, adopting the single traveller type when absent: the one defined, or the default one */
+      if (xmlUserclass.getTravellertyperef() == null) {
+        var singleTravellerType = demands.travelerTypes.getFirst();
+        xmlUserclass.setTravellertyperef(singleTravellerType.getXmlId());
+        if (demandConfiguration.getTravellertypes() != null) {
+          LOGGER.info(String.format("User class %s has no traveller type, adopts the single traveller type " +
+              "available: %s (XML id %s)", xmlUserclass.getId(), singleTravellerType.getName(),
+              singleTravellerType.getXmlId()));
+        }
+      }
+      TravellerType travellerType = getBySourceId(TravellerType.class, xmlUserclass.getTravellertyperef());
                  
       UserClass userClass = demands.userClasses.getFactory().registerNew(
               xmlUserclass.getName(), userClassMode, travellerType);

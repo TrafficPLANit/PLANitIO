@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<macroscopiczoning xmlns="http://goplanit.org/v2" xmlns:gml="http://www.opengis.net/gml" srsname="EPSG:4326">
+	<id>z1</id>
+	<zones>
+		<zone id="a"><connectoids><connectoid id="c1" noderef="1"/></connectoids></zone>
+		<zone id="b"><connectoids><connectoid id="c2" noderef="2"/></connectoids></zone>
+		<zone id="c"><connectoids><connectoid id="c3" noderef="8"/></connectoids></zone>
+	</zones>
+</macroscopiczoning>

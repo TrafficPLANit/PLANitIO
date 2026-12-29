@@ -3,10 +3,12 @@ package org.goplanit.io.test.integration.converter;
 import org.goplanit.demands.Demands;
 import org.goplanit.io.converter.demands.PlanitDemandsReader;
 import org.goplanit.io.converter.demands.PlanitDemandsReaderFactory;
+import org.goplanit.io.converter.demands.PlanitDemandsWriterFactory;
 import org.goplanit.io.converter.network.PlanitNetworkReaderFactory;
 import org.goplanit.io.converter.zoning.PlanitZoningReaderFactory;
 import org.goplanit.logging.Logging;
 import org.goplanit.network.MacroscopicNetwork;
+import org.goplanit.userclass.TravellerType;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.id.IdGenerator;
 import org.junit.jupiter.api.AfterAll;
@@ -14,8 +16,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.logging.Handler;
 import java.util.logging.Level;
@@ -142,6 +146,10 @@ public class DemandsReaderTest {
 
     assertTrue(infoMessages.messages.stream().anyMatch(message -> message.contains("User class u1 has no mode")
         && message.contains("car")), "info log names the adopted mode: " + infoMessages.messages);
+    /* no traveller types defined: the default one is adopted without an info line */
+    assertEquals(TravellerType.DEFAULT_XML_ID, userClass.getTravelerType().getXmlId());
+    assertTrue(infoMessages.messages.stream().noneMatch(message -> message.contains("has no traveller type")),
+        "no info line for the default traveller type: " + infoMessages.messages);
   }
 
   /** A user class without a mode is refused when the network has more than one mode */
@@ -155,5 +163,55 @@ public class DemandsReaderTest {
     }
     assertTrue(cause.getMessage().contains("User class u1 has no mode specified, but more than one mode possible"),
         cause.getMessage());
+  }
+
+  /**
+   * A user class without a traveller type adopts the single traveller type defined, says so in the log, and the
+   * demands can be written back
+   */
+  @Test
+  public void userClassWithoutTravellerTypeAdoptsSingleType() throws Exception {
+    var infoMessages = new MessageCollector(Level.INFO);
+    var directory = Path.of(DEMANDS_TEST_PATH.toString(), "user_class_no_travellertyperef_single_type");
+    MacroscopicNetwork network = PlanitNetworkReaderFactory.create(directory.toString()).read();
+    var zoning = PlanitZoningReaderFactory.create(directory.toString(), network).read();
+    var readerLogger = Logger.getLogger(PlanitDemandsReader.class.getCanonicalName());
+    readerLogger.addHandler(infoMessages);
+    Demands demands;
+    try {
+      demands = PlanitDemandsReaderFactory.create(directory.toString(), network, zoning).read();
+    } finally {
+      readerLogger.removeHandler(infoMessages);
+    }
+
+    var userClass = demands.userClasses.getFirst();
+    assertEquals("u1", userClass.getXmlId());
+    assertTrue(userClass.getTravelerType() != null, "user class has a traveller type");
+    assertEquals("commuter", userClass.getTravelerType().getXmlId());
+    assertTrue(infoMessages.messages.stream().anyMatch(message -> message.contains("User class u1 has no traveller type")
+        && message.contains("commuter")), "info log names the adopted traveller type: " + infoMessages.messages);
+
+    var outputDirectory = Files.createTempDirectory("planit_demands_traveller_type");
+    try {
+      PlanitDemandsWriterFactory.create(outputDirectory.toString(), zoning).write(demands);
+      assertTrue(Files.exists(outputDirectory.resolve("demands.xml")), "demands written");
+    } finally {
+      try (var files = Files.walk(outputDirectory)) {
+        files.sorted(Comparator.reverseOrder()).forEach(file -> file.toFile().delete());
+      }
+    }
+  }
+
+  /** A user class without a traveller type is refused when more than one traveller type is defined */
+  @Test
+  public void userClassWithoutTravellerTypeRefusedWithTwoTypes() {
+    var exception = assertThrows(PlanItRunTimeException.class,
+        () -> readDemands("user_class_no_travellertyperef_two_types", null));
+    Throwable cause = exception;
+    while (cause.getCause() != null) {
+      cause = cause.getCause();
+    }
+    assertTrue(cause.getMessage().contains("User class u1 has no traveller type specified, but more than one " +
+        "traveller type possible"), cause.getMessage());
   }
 }
