@@ -16,6 +16,7 @@ PLANitIO  Releases
 **Bug fixes**
 
 #37 fixed an issue in referencing the xsd schemas in XML output 
+[GENERAL] Files refer to their schema on goplanit.org by schema version, such as https://www.goplanit.org/xsd/v2/, whichever version of PLANit wrote them; the release location they would have used was broken and is removed
 
 ## 0.4.0
 
