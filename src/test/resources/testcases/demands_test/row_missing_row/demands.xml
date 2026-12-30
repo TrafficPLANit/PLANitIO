@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- row matrix leaving out the row of zone b, which has no trips -->
+<macroscopicdemand xmlns="http://goplanit.org/v2">
+  <id>d1</id>
+  <demandconfiguration>
+    <timeperiods><timeperiod id="am"><duration unit="h">1</duration></timeperiod></timeperiods>
+  </demandconfiguration>
+  <oddemands>
+    <odrowmatrix timeperiodref="am">
+      <odrow ref="a">0,1,2</odrow>
+      <odrow ref="c">5,6,0</odrow>
+    </odrowmatrix>
+  </oddemands>
+</macroscopicdemand>

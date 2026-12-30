@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- row matrix without refs: rows and columns in the order the zoning lists the zones, c, a, b -->
+<macroscopicdemand xmlns="http://goplanit.org/v2">
+  <id>d1</id>
+  <demandconfiguration>
+    <timeperiods><timeperiod id="am"><duration unit="h">1</duration></timeperiod></timeperiods>
+  </demandconfiguration>
+  <oddemands>
+    <odrowmatrix timeperiodref="am">
+      <odrow>0,5,6</odrow>
+      <odrow>2,0,1</odrow>
+      <odrow>4,3,0</odrow>
+    </odrowmatrix>
+  </oddemands>
+</macroscopicdemand>

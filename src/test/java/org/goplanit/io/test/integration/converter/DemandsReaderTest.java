@@ -281,4 +281,41 @@ public class DemandsReaderTest {
     message = readFailureMessage("cell_by_cell_no_refs_row_missing");
     assertTrue(message.contains("2 <o> elements without ref") && message.contains("3 OD zones"), message);
   }
+
+  /** A row matrix without refs takes rows and columns in the order the zoning lists the OD zones */
+  @Test
+  public void rowMatrixWithoutRefsFollowsZoningOrder() {
+    assertEquals(java.util.Map.of("a>b", 1.0, "a>c", 2.0, "b>a", 3.0, "b>c", 4.0, "c>a", 5.0, "c>b", 6.0),
+        readNonZeroOdValues("row_no_refs"));
+  }
+
+  /** A row matrix's columns follow the zoning's order, whatever order the rows are listed in */
+  @Test
+  public void rowMatrixColumnsFollowZoningOrder() {
+    assertEquals(java.util.Map.of("a>b", 1.0, "a>c", 2.0, "b>a", 3.0, "b>c", 4.0, "c>a", 5.0, "c>b", 6.0),
+        readNonZeroOdValues("row_refs_other_order"));
+  }
+
+  /** A zone without a row in a row matrix has no demand from it */
+  @Test
+  public void rowMatrixRowLeftOutIsZero() {
+    assertEquals(java.util.Map.of("a>b", 1.0, "a>c", 2.0, "c>a", 5.0, "c>b", 6.0),
+        readNonZeroOdValues("row_missing_row"));
+  }
+
+  /**
+   * A row matrix is refused when a row has another number of values than there are OD zones, when rows with and
+   * without refs are mixed, and when a ref names no zone
+   */
+  @Test
+  public void rowMatrixRefusedWhenRowsDoNotIdentifyZones() {
+    var message = readFailureMessage("row_wrong_count");
+    assertTrue(message.contains("row of origin b has 2 values") && message.contains("3 OD zones"), message);
+
+    message = readFailureMessage("row_mixed_refs");
+    assertTrue(message.contains("either every <odrow> has a ref or none has"), message);
+
+    message = readFailureMessage("row_unknown_ref");
+    assertTrue(message.contains("origin ref x names no OD zone") && message.contains("am"), message);
+  }
 }

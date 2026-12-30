@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- row matrix with a row of two values for three zones -->
+<macroscopicdemand xmlns="http://goplanit.org/v2">
+  <id>d1</id>
+  <demandconfiguration>
+    <timeperiods><timeperiod id="am"><duration unit="h">1</duration></timeperiod></timeperiods>
+  </demandconfiguration>
+  <oddemands>
+    <odrowmatrix timeperiodref="am">
+      <odrow ref="a">0,1,2</odrow>
+      <odrow ref="b">3,0</odrow>
+    </odrowmatrix>
+  </oddemands>
+</macroscopicdemand>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- row matrix mixing rows with and without refs -->
+<macroscopicdemand xmlns="http://goplanit.org/v2">
+  <id>d1</id>
+  <demandconfiguration>
+    <timeperiods><timeperiod id="am"><duration unit="h">1</duration></timeperiod></timeperiods>
+  </demandconfiguration>
+  <oddemands>
+    <odrowmatrix timeperiodref="am">
+      <odrow ref="a">0,1,2</odrow>
+      <odrow>3,0,4</odrow>
+    </odrowmatrix>
+  </oddemands>
+</macroscopicdemand>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- network with a single mode whose id is not the default mode's id (1) -->
+<macroscopicnetwork xmlns="http://goplanit.org/v2" xmlns:gml="http://www.opengis.net/gml">
+  <id>n1</id>
+  <configuration>
+    <modes>
+      <mode id="car" predefined="true"/>
+    </modes>
+  </configuration>
+  <infrastructurelayers srsname="EPSG:4326">
+    <layer id="road">
+      <layerconfiguration/>
+      <nodes>
+        <node id="1"><gml:Point><gml:pos>119.59 -31.66</gml:pos></gml:Point></node>
+        <node id="2"><gml:Point><gml:pos>119.60 -31.66</gml:pos></gml:Point></node>
+        <node id="8"><gml:Point><gml:pos>119.61 -31.66</gml:pos></gml:Point></node>
+      </nodes>
+      <links>
+        <link id="l1" nodearef="1" nodebref="2"><linksegment id="1" dir="a_b"/><linksegment id="2" dir="b_a"/><length>1</length></link>
+        <link id="l2" nodearef="2" nodebref="8"><linksegment id="3" dir="a_b"/><linksegment id="4" dir="b_a"/><length>1</length></link>
+      </links>
+    </layer>
+  </infrastructurelayers>
+</macroscopicnetwork>

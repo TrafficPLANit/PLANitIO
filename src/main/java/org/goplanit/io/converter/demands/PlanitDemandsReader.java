@@ -353,7 +353,7 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
   
   
   /**
-   * Check the refs of a cell-by-cell matrix's origin elements, or of one row's destination elements: either all have
+   * Check the refs of a matrix's origin elements, or of one cell-by-cell row's destination elements: either all have
    * a ref, or none has and there is one element per OD zone
    *
    * @param refs of the elements, null where absent
@@ -363,7 +363,7 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
    * @param matrixLabel describing the matrix for messages
    * @return true when the elements have refs, false when they are in zone order
    */
-  private static boolean cellByCellElementsHaveRefs(
+  private static boolean matrixElementsHaveRefs(
       List<String> refs, String elementName, String scope, int numberOfZones, String matrixLabel) {
     long withRef = refs.stream().filter(ref -> ref != null).count();
     PlanItRunTimeException.throwIf(withRef != 0 && withRef != refs.size(),
@@ -377,7 +377,7 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
   }
 
   /**
-   * Find the zone a cell-by-cell matrix element refers to
+   * Find the zone a matrix element refers to
    *
    * @param xmlIdZoneMap OD zones by XML id
    * @param ref to find
@@ -385,7 +385,7 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
    * @param matrixLabel describing the matrix for messages
    * @return zone, an exception is thrown when no OD zone has this XML id
    */
-  private static Zone findCellByCellZone(
+  private static Zone findMatrixZone(
       MapWrapper<String, OdZone> xmlIdZoneMap, String ref, String role, String matrixLabel) {
     final Zone zone = xmlIdZoneMap.get(ref);
     PlanItRunTimeException.throwIf(zone == null, "%s: %s ref %s names no OD zone", matrixLabel, role, ref);
@@ -417,54 +417,55 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
       final var zonesInOrder = new ArrayList<Zone>(zones.size());
       zones.forEach(zonesInOrder::add);
       final var xmlOrigins = ((XMLElementOdCellByCellMatrix) xmlOdMatrix).getOS();
-      final boolean originsByRef = cellByCellElementsHaveRefs(
+      final boolean originsByRef = matrixElementsHaveRefs(
           xmlOrigins.stream().map(xmlOrigin -> xmlOrigin.getRef()).collect(Collectors.toList()),
           "<o>", "matrix", zonesInOrder.size(), matrixLabel);
       for (int originIndex = 0; originIndex < xmlOrigins.size(); ++originIndex) {
         final var xmlOrigin = xmlOrigins.get(originIndex);
         final Zone originZone = originsByRef ?
-            findCellByCellZone(xmlIdZoneMap, xmlOrigin.getRef(), "origin", matrixLabel) : zonesInOrder.get(originIndex);
+            findMatrixZone(xmlIdZoneMap, xmlOrigin.getRef(), "origin", matrixLabel) : zonesInOrder.get(originIndex);
 
         final var xmlDestinations = xmlOrigin.getDS();
-        final boolean destinationsByRef = cellByCellElementsHaveRefs(
+        final boolean destinationsByRef = matrixElementsHaveRefs(
             xmlDestinations.stream().map(xmlDestination -> xmlDestination.getRef()).collect(Collectors.toList()),
             "<d>", "row of origin " + originZone.getXmlId(), zonesInOrder.size(), matrixLabel);
         for (int destinationIndex = 0; destinationIndex < xmlDestinations.size(); ++destinationIndex) {
           final var xmlDestination = xmlDestinations.get(destinationIndex);
           final Zone destinationZone = destinationsByRef ?
-              findCellByCellZone(xmlIdZoneMap, xmlDestination.getRef(), "destination", matrixLabel) :
+              findMatrixZone(xmlIdZoneMap, xmlDestination.getRef(), "destination", matrixLabel) :
               zonesInOrder.get(destinationIndex);
           odDemandMatrix.setValue(originZone, destinationZone, xmlDestination.getValue() * pcu);
         }
       }
     } else if (xmlOdMatrix instanceof XMLElementOdRowMatrix) {
-      
-      /* od row matrix */
-      XMLElementOdRowMatrix xmlOdRowMatrix = ((XMLElementOdRowMatrix) xmlOdMatrix);      
+
+      /* od row matrix: rows with refs or, without, in the order the zoning lists the OD zones; each row has a value for
+       * each OD zone in that order */
+      XMLElementOdRowMatrix xmlOdRowMatrix = ((XMLElementOdRowMatrix) xmlOdMatrix);
       String separator = (xmlOdRowMatrix.getDs() == null) ?
           PlanItInputBuilder.DEFAULT_SEPARATOR: xmlOdRowMatrix.getDs();
       separator = escapeSeparator(separator);
-      final var xmlOdRow = xmlOdRowMatrix.getOdrows();
+      final var zonesInOrder = new ArrayList<Zone>(zones.size());
+      zones.forEach(zonesInOrder::add);
+      final var xmlOdRows = xmlOdRowMatrix.getOdrows();
+      final boolean rowsByRef = matrixElementsHaveRefs(
+          xmlOdRows.stream().map(xmlOdRow -> xmlOdRow.getRef()).collect(Collectors.toList()),
+          "<odrow>", "matrix", zonesInOrder.size(), matrixLabel);
 
-      /* construct same ref ordering for cols based on the row ordering as this cannot be assumed to be consistent
-       * with internal ids */
-      var destinationZoneOrderList = new ArrayList<Zone>(xmlOdRow.size());
-      for (final var xmlDestinationZone : xmlOdRow) {
-        final Zone destinationZone = xmlIdZoneMap.get(xmlDestinationZone.getRef());
-        destinationZoneOrderList.add(destinationZone);
+      for (int rowIndex = 0; rowIndex < xmlOdRows.size(); ++rowIndex) {
+        final var xmlOdRow = xmlOdRows.get(rowIndex);
+        final Zone originZone = rowsByRef ?
+            findMatrixZone(xmlIdZoneMap, xmlOdRow.getRef(), "origin", matrixLabel) : zonesInOrder.get(rowIndex);
+        final String[] rowValuesAsString = xmlOdRow.getValue().split(separator);
+        PlanItRunTimeException.throwIf(rowValuesAsString.length != zonesInOrder.size(),
+            "%s: row of origin %s has %d values, one for each of the %d OD zones required", matrixLabel,
+            originZone.getXmlId(), rowValuesAsString.length, zonesInOrder.size());
+        for (int column = 0; column < rowValuesAsString.length; ++column) {
+          final double demand = Double.parseDouble(rowValuesAsString[column]) * pcu;
+          odDemandMatrix.setValue(originZone, zonesInOrder.get(column), demand);
+        }
       }
 
-      for (final var xmlOriginZone : xmlOdRow) {
-        final Zone originZone = xmlIdZoneMap.get(xmlOriginZone.getRef());
-        final String[] rowValuesAsString = xmlOriginZone.getValue().split(separator);
-        for (int i = 0; i < rowValuesAsString.length; i++) {
-          /* use same ordering as origins to match to destination zones*/
-          final Zone destinationZone = destinationZoneOrderList.get(i);
-          final double demand = Double.parseDouble(rowValuesAsString[i]) * pcu;
-          odDemandMatrix.setValue(originZone, destinationZone, demand);          
-        }
-      }      
-      
     } else if (xmlOdMatrix instanceof XMLElementOdRawMatrix) {
       //todo currently improper, since internal id ordering is not used when persisting (string based),
       // hence the written out
