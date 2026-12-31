@@ -4,6 +4,7 @@ import org.goplanit.converter.demands.DemandsWriter;
 import org.goplanit.converter.idmapping.DemandsIdMapper;
 import org.goplanit.demands.Demands;
 import org.goplanit.io.converter.PlanitWriterImpl;
+import org.goplanit.io.input.PlanItInputBuilder;
 import org.goplanit.io.converter.network.ModeXmlUtils;
 import org.goplanit.io.xml.util.PlanitSchema;
 import org.goplanit.zoning.zonetozone.OdDemands;
@@ -19,6 +20,7 @@ import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.atomic.DoubleAdder;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 /**
  * A class that takes a PLANit demands and persists it to file in the PLANit native XML format. 
@@ -180,6 +182,15 @@ public class PlanitDemandsWriter extends PlanitWriterImpl<Demands> implements De
 
     final DoubleAdder totalTripDemandVehH = new DoubleAdder();
     final var zoneIdMapper = getComponentIdMappers().getZoningIdMappers().getOdZoneIdMapper();
+
+    /* zone order: the zones the values of each row follow, the same order as the rows */
+    var xmlZoneOrder = new org.goplanit.xml.generated.v2.ZoneOrderType();
+    xmlZoneOrder.setValue(this.referenceZoning.getOdZones().streamSortedBy(zoneIdMapper).map(zoneIdMapper)
+        .collect(Collectors.joining(settings.getDestinationSeparator())));
+    if (!settings.getDestinationSeparator().equals(PlanItInputBuilder.DEFAULT_SEPARATOR)) {
+      xmlZoneOrder.setSep(settings.getDestinationSeparator());
+    }
+    xmlOdDemandsEntry.setZoneorder(xmlZoneOrder);
     /* stream sorted by the ordering used for persisting zones */
     this.referenceZoning.getOdZones().streamSortedBy(zoneIdMapper).forEach( originZone -> {
 
@@ -189,17 +200,16 @@ public class PlanitDemandsWriter extends PlanitWriterImpl<Demands> implements De
       /* (origin zoning) ref */
       xmlOdRow.setRef(zoneIdMapper.apply(originZone));
 
-      final var sb = new StringBuilder();
+      final var rowValues = new StringJoiner(settings.getDestinationSeparator());
       this.referenceZoning.getOdZones().streamSortedBy(zoneIdMapper).forEach( destinationZone -> {
 
         /* convert back to veh/h from PcuH */
         double valueVehH = odDemandsEntry.getValue(originZone, destinationZone)/userClass.getMode().getPcu();
         totalTripDemandVehH.add(valueVehH);
-        sb.append(settings.getDecimalFormat().format(valueVehH));
-        sb.append(settings.getDestinationSeparator());
+        rowValues.add(settings.getDecimalFormat().format(valueVehH));
       });
 
-      xmlOdRow.setValue(sb.toString());
+      xmlOdRow.setValue(rowValues.toString());
       xmlOdRowsList.add(xmlOdRow);
 
     });

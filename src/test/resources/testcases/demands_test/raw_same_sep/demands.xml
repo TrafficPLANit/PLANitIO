@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- raw matrix with one separator: rows and columns follow the zoneorder b, c, a -->
+<macroscopicdemand xmlns="http://goplanit.org/v2">
+  <id>d1</id>
+  <demandconfiguration>
+    <timeperiods><timeperiod id="am"><duration unit="h">1</duration></timeperiod></timeperiods>
+  </demandconfiguration>
+  <oddemands>
+    <odrawmatrix timeperiodref="am">
+      <zoneorder>b,c,a</zoneorder>
+      <values>0,4,3,6,0,5,1,2,0</values>
+    </odrawmatrix>
+  </oddemands>
+</macroscopicdemand>

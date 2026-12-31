@@ -1,7 +1,10 @@
 package org.goplanit.io.test.integration.converter;
 
+import org.goplanit.converter.demands.DemandsConverterFactory;
 import org.goplanit.converter.intermodal.IntermodalConverterFactory;
 import org.goplanit.converter.network.NetworkConverterFactory;
+import org.goplanit.io.converter.demands.PlanitDemandsReaderFactory;
+import org.goplanit.io.converter.demands.PlanitDemandsWriterFactory;
 import org.goplanit.io.converter.intermodal.PlanitIntermodalReader;
 import org.goplanit.io.converter.intermodal.PlanitIntermodalReaderFactory;
 import org.goplanit.io.converter.intermodal.PlanitIntermodalWriter;
@@ -10,6 +13,7 @@ import org.goplanit.io.converter.network.PlanitNetworkReader;
 import org.goplanit.io.converter.network.PlanitNetworkReaderFactory;
 import org.goplanit.io.converter.network.PlanitNetworkWriter;
 import org.goplanit.io.converter.network.PlanitNetworkWriterFactory;
+import org.goplanit.io.converter.zoning.PlanitZoningReaderFactory;
 import org.goplanit.io.test.integration.TestBase;
 import org.goplanit.logging.Logging;
 import org.goplanit.utils.id.IdGenerator;
@@ -20,7 +24,9 @@ import org.junit.jupiter.api.Test;
 import org.xmlunit.builder.Input;
 import org.xmlunit.matchers.CompareMatcher;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.fail;
@@ -164,6 +170,34 @@ public class V1ToV2LegacyConverterTest extends TestBase {
       LOGGER.severe(e.getMessage());
       e.printStackTrace();
       fail();
+    }
+  }
+
+  /**
+   * Test that v1 demands with row matrices convert to v2 demands whose row matrices state their zone order, taken from
+   * the v1 rows' refs
+   */
+  @Test
+  public void testPlanit2PlanitDemandsConverter() throws Exception {
+    final String projectPath = Path.of(TEST_CASE_PATH.toString(), "v1v2converter_test", "demands").toString();
+    final String inputPath = Path.of(projectPath, "v1input").toString();
+    final String referencePath = Path.of(projectPath, "v2refoutput").toString();
+
+    var network = PlanitNetworkReaderFactory.create(inputPath).read();
+    var zoning = PlanitZoningReaderFactory.create(inputPath, network).read();
+    var outputDirectory = Files.createTempDirectory("planit_v1v2_demands");
+    try {
+      DemandsConverterFactory.create(
+          PlanitDemandsReaderFactory.create(inputPath, network, zoning),
+          PlanitDemandsWriterFactory.create(outputDirectory.toString(), zoning)).convert();
+
+      org.hamcrest.MatcherAssert.assertThat(
+          Input.fromFile(outputDirectory.resolve("demands.xml").toString()),
+          CompareMatcher.isSimilarTo(Input.fromFile(Path.of(referencePath, "demands.xml").toString())));
+    } finally {
+      try (var files = Files.walk(outputDirectory)) {
+        files.sorted(Comparator.reverseOrder()).forEach(file -> file.toFile().delete());
+      }
     }
   }
 

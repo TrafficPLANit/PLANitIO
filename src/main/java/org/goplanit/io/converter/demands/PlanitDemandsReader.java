@@ -23,14 +23,14 @@ import org.goplanit.utils.time.TimePeriod;
 import org.goplanit.utils.wrapper.MapWrapper;
 import org.goplanit.utils.zoning.OdZone;
 import org.goplanit.utils.zoning.Zone;
-import org.goplanit.utils.zoning.Zones;
 import org.goplanit.xml.generated.v2.*;
 import org.goplanit.zoning.Zoning;
 
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -47,9 +47,6 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
   /** the logger to use */
   private static final Logger LOGGER = Logger.getLogger(PlanitDemandsReader.class.getCanonicalName());
 
-  /** list of reserved characters used */
-  private static final List<String> RESERVED_CHARACTERS = Arrays.asList(new String[]{"+", "*", "^"});
-  
   /**
    * Generate default traveller type if none defined in XML files
    * 
@@ -76,91 +73,6 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
     xmlUserclass.setTravellertyperef(TravellerType.DEFAULT_XML_ID);
     return xmlUserclass;
   }  
-  
-  /**
-   * Convert regular expression special characters to act like simple strings
-   * during String.split() calls
-   *
-   * @param separator raw String separator
-   * @return String separator with escape characters added if appropriate
-   */
-  private static String escapeSeparator(final String separator) {
-    if (RESERVED_CHARACTERS.contains(separator)) {
-      return "\\" + separator;
-    }
-    return separator;
-  }  
-  
-  /**
-   * Update the demand matrix object from a generated OD raw matrix when origin
-   * and destination separators are equal
-   *
-   * @param values Values object generated from the input XML
-   * @param separator separator character
-   * @param pcu number of PCUs for current mode of travel
-   * @param odDemandMatrix ODDemandMatrix object to be updated
-   * @param zones zones to collect by id (index position)
-   * @throws Exception thrown if the Odrawmatrix cannot be parsed into a square matrix
-   */
-  private static void populateDemandMatrixRawForEqualSeparators(
-          final org.goplanit.xml.generated.v2.Values values, final String separator,
-      final double pcu, OdDemandMatrix odDemandMatrix, final Zones<?> zones) throws PlanItException {
-    
-    final String[] allValuesAsString = values.getValue().split(separator);
-    final int size = allValuesAsString.length;
-    final int noRows = (int) Math.round(Math.sqrt(size));
-    if ((noRows * noRows) != size) {
-      throw new PlanItException("Element <odrawmatrix> contains a string of " + size + " values, which " +
-              "is not an exact square");
-    }
-    final int noCols = noRows;
-    for (int i = 0; i < noRows; i++) {
-      final int rowOffset = i * noRows;
-      final Zone originZone = zones.get(i);
-      for (int col = 0; col < noCols; col++) {
-        final Zone destinationZone = zones.get(col);
-        final double rawDemand = Double.parseDouble(allValuesAsString[rowOffset + col]);
-        final double demand = rawDemand * pcu;
-        odDemandMatrix.setValue(originZone, destinationZone, demand);
-      }
-    }
-    
-  }  
-  
-  /**
-   * Update the demand matrix object from a generated OD raw matrix when origin
-   * and destination separators are different
-   *
-   * @param values Values object generated from the input XML
-   * @param originSeparator origin separator character
-   * @param destinationSeparator destination separator character
-   * @param pcu number of PCUs for current mode of travel
-   * @param odDemandMatrix ODDemandMatrix object to be updated
-   * @param zones containing zones by Id (index)
-   */
-  private static void populateDemandMatrixRawDifferentSeparators(
-          final org.goplanit.xml.generated.v2.Values values, final String originSeparator,
-      final String destinationSeparator, final double pcu, OdDemandMatrix odDemandMatrix, final Zones<OdZone> zones) {
-    
-    final String[] originRows = values.getValue().split(originSeparator);
-    final int noRows = originRows.length;
-    for (int i = 0; i < noRows; i++) {
-      final Zone originZone = zones.get(i);
-      final String[] destinationValuesByOrigin = originRows[i].split(destinationSeparator);
-      final int noCols = destinationValuesByOrigin.length;
-      if (noRows != noCols) {
-        throw new PlanItRunTimeException("Element <odrawmatrix> does not parse to a square matrix: Row " + (i + 1)
-                + " has " + noCols + " values.");
-      }
-      for (int col = 0; col < noCols; col++) {
-        final Zone destinationZone = zones.get(col);
-        final double rawDemand = Double.parseDouble(destinationValuesByOrigin[col]);
-        final double demand = rawDemand * pcu;
-        odDemandMatrix.setValue(originZone, destinationZone, demand);        
-      }
-    }
-    
-  }
   
   /** parses the xml content in JAXB memory format */
   private final PlanitXmlJaxbParser<
@@ -353,25 +265,79 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
   
   
   /**
-   * Check the refs of a matrix's origin elements, or of one cell-by-cell row's destination elements: either all have
-   * a ref, or none has and there is one element per OD zone
+   * Split a separated list, ignoring white space around entries and empty entries
+   *
+   * @param value to split
+   * @param separator between entries, taken literally
+   * @return entries
+   */
+  private static List<String> splitEntries(String value, String separator) {
+    PlanItRunTimeException.throwIf(separator.isEmpty(), "Empty separator in OD matrix");
+    final var entries = new ArrayList<String>();
+    int start = 0;
+    while (start <= value.length()) {
+      int end = value.indexOf(separator, start);
+      if (end < 0) {
+        end = value.length();
+      }
+      final var entry = value.substring(start, end).trim();
+      if (!entry.isEmpty()) {
+        entries.add(entry);
+      }
+      start = end + separator.length();
+    }
+    return entries;
+  }
+
+  /**
+   * Collect the zones of a matrix's zone order
+   *
+   * @param xmlZoneOrder to collect from, may be null
+   * @param xmlIdZoneMap OD zones by XML id
+   * @param matrixLabel describing the matrix for messages
+   * @return zones in order, null when the matrix has no zone order
+   */
+  private static List<Zone> collectZoneOrder(
+      ZoneOrderType xmlZoneOrder, MapWrapper<String, OdZone> xmlIdZoneMap, String matrixLabel) {
+    if (xmlZoneOrder == null) {
+      return null;
+    }
+    final var separator = xmlZoneOrder.getSep() == null ? PlanItInputBuilder.DEFAULT_SEPARATOR : xmlZoneOrder.getSep();
+    final var zoneOrder = new ArrayList<Zone>();
+    final var listed = new HashSet<Zone>();
+    for (var ref : splitEntries(xmlZoneOrder.getValue() == null ? "" : xmlZoneOrder.getValue(), separator)) {
+      final Zone zone = xmlIdZoneMap.get(ref);
+      PlanItRunTimeException.throwIf(zone == null, "%s: zoneorder lists %s, which names no OD zone", matrixLabel, ref);
+      PlanItRunTimeException.throwIf(!listed.add(zone), "%s: zoneorder lists %s more than once", matrixLabel, ref);
+      zoneOrder.add(zone);
+    }
+    PlanItRunTimeException.throwIf(zoneOrder.isEmpty(), "%s: zoneorder lists no zones", matrixLabel);
+    return zoneOrder;
+  }
+
+  /**
+   * Check the refs of a matrix's origin elements, or of one row's destination elements: either all have a ref, or none
+   * has and there is one element per zone of the matrix's zone order
    *
    * @param refs of the elements, null where absent
    * @param elementName for messages, such as {@code <o>}
    * @param scope of the elements for messages, such as "matrix"
-   * @param numberOfZones number of OD zones
+   * @param zoneOrder of the matrix, null when it has none
    * @param matrixLabel describing the matrix for messages
-   * @return true when the elements have refs, false when they are in zone order
+   * @return true when the elements have refs, false when they follow the zone order
    */
   private static boolean matrixElementsHaveRefs(
-      List<String> refs, String elementName, String scope, int numberOfZones, String matrixLabel) {
+      List<String> refs, String elementName, String scope, List<Zone> zoneOrder, String matrixLabel) {
     long withRef = refs.stream().filter(ref -> ref != null).count();
     PlanItRunTimeException.throwIf(withRef != 0 && withRef != refs.size(),
         "%s: in a %s, either every %s has a ref or none has", matrixLabel, scope, elementName);
-    if (withRef == 0) {
-      PlanItRunTimeException.throwIf(refs.size() != numberOfZones,
-          "%s: %d %s elements without ref in %s, one for each of the %d OD zones required",
-          matrixLabel, refs.size(), elementName, scope, numberOfZones);
+    if (withRef == 0 && !refs.isEmpty()) {
+      PlanItRunTimeException.throwIf(zoneOrder == null,
+          "%s: %s elements without ref follow the matrix's zoneorder, which it does not have", matrixLabel,
+          elementName);
+      PlanItRunTimeException.throwIf(refs.size() != zoneOrder.size(),
+          "%s: %d %s elements without ref in %s, one for each of the %d zones in the zoneorder required",
+          matrixLabel, refs.size(), elementName, scope, zoneOrder.size());
     }
     return withRef != 0;
   }
@@ -382,14 +348,37 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
    * @param xmlIdZoneMap OD zones by XML id
    * @param ref to find
    * @param role origin or destination, for messages
+   * @param zonesInOrder zones of the matrix's zone order, null when it has none; when present, the zone must be one
    * @param matrixLabel describing the matrix for messages
-   * @return zone, an exception is thrown when no OD zone has this XML id
+   * @return zone, an exception is thrown when no OD zone has this XML id or the zone order does not list it
    */
   private static Zone findMatrixZone(
-      MapWrapper<String, OdZone> xmlIdZoneMap, String ref, String role, String matrixLabel) {
+      MapWrapper<String, OdZone> xmlIdZoneMap, String ref, String role, Set<Zone> zonesInOrder, String matrixLabel) {
     final Zone zone = xmlIdZoneMap.get(ref);
     PlanItRunTimeException.throwIf(zone == null, "%s: %s ref %s names no OD zone", matrixLabel, role, ref);
+    PlanItRunTimeException.throwIf(zonesInOrder != null && !zonesInOrder.contains(zone),
+        "%s: %s ref %s is not in the matrix's zoneorder", matrixLabel, role, ref);
     return zone;
+  }
+
+  /**
+   * Parse the values of one matrix row and set them for the zone order's destinations
+   *
+   * @param rowValues values of the row
+   * @param originZone origin of the row
+   * @param zoneOrder destinations, in the order of the values
+   * @param pcu number of PCUs for current mode of travel
+   * @param odDemandMatrix to update
+   * @param matrixLabel describing the matrix for messages
+   */
+  private static void populateMatrixRow(List<String> rowValues, Zone originZone, List<Zone> zoneOrder,
+      double pcu, OdDemandMatrix odDemandMatrix, String matrixLabel) {
+    PlanItRunTimeException.throwIf(rowValues.size() != zoneOrder.size(),
+        "%s: row of origin %s has %d values, one for each of the %d zones in the zoneorder required", matrixLabel,
+        originZone.getXmlId(), rowValues.size(), zoneOrder.size());
+    for (int column = 0; column < rowValues.size(); ++column) {
+      odDemandMatrix.setValue(originZone, zoneOrder.get(column), Double.parseDouble(rowValues.get(column)) * pcu);
+    }
   }
 
   /**
@@ -398,96 +387,100 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
    * @param xmlOdMatrix XMLElementOdMatrix object generated from the input XML
    * @param pcu number of PCUs for current mode of travel
    * @param odDemandMatrix ODDemandMatrix object to be updated
-   * @param zones to collect zone instances from when needed
    * @param matrixLabel describing the matrix, its time period and user class, for messages
    */
   private void populateDemandMatrix(
-      final XMLElementOdMatrix xmlOdMatrix,
-          final double pcu,
-          OdDemandMatrix odDemandMatrix,
-          Zones<OdZone> zones,
-          String matrixLabel) {
-    
+      final XMLElementOdMatrix xmlOdMatrix, final double pcu, OdDemandMatrix odDemandMatrix, String matrixLabel) {
+
     @SuppressWarnings("unchecked")
     MapWrapper<String, OdZone> xmlIdZoneMap =
         (MapWrapper<String, OdZone>) getSourceIdContainer(OdZone.getOdZoneIdClass());
     if (xmlOdMatrix instanceof XMLElementOdCellByCellMatrix) {
 
-      /* cell-by-cell matrix, with refs or, without, in the order the zoning lists the OD zones */
-      final var zonesInOrder = new ArrayList<Zone>(zones.size());
-      zones.forEach(zonesInOrder::add);
-      final var xmlOrigins = ((XMLElementOdCellByCellMatrix) xmlOdMatrix).getOS();
+      /* cell-by-cell matrix: elements with refs or, without, following the zone order */
+      final var xmlCellByCellMatrix = (XMLElementOdCellByCellMatrix) xmlOdMatrix;
+      final var zoneOrder = collectZoneOrder(xmlCellByCellMatrix.getZoneorder(), xmlIdZoneMap, matrixLabel);
+      final Set<Zone> zonesInOrder = zoneOrder == null ? null : new HashSet<>(zoneOrder);
+      final var xmlOrigins = xmlCellByCellMatrix.getOS();
       final boolean originsByRef = matrixElementsHaveRefs(
           xmlOrigins.stream().map(xmlOrigin -> xmlOrigin.getRef()).collect(Collectors.toList()),
-          "<o>", "matrix", zonesInOrder.size(), matrixLabel);
+          "<o>", "matrix", zoneOrder, matrixLabel);
       for (int originIndex = 0; originIndex < xmlOrigins.size(); ++originIndex) {
         final var xmlOrigin = xmlOrigins.get(originIndex);
         final Zone originZone = originsByRef ?
-            findMatrixZone(xmlIdZoneMap, xmlOrigin.getRef(), "origin", matrixLabel) : zonesInOrder.get(originIndex);
+            findMatrixZone(xmlIdZoneMap, xmlOrigin.getRef(), "origin", zonesInOrder, matrixLabel) :
+            zoneOrder.get(originIndex);
 
         final var xmlDestinations = xmlOrigin.getDS();
         final boolean destinationsByRef = matrixElementsHaveRefs(
             xmlDestinations.stream().map(xmlDestination -> xmlDestination.getRef()).collect(Collectors.toList()),
-            "<d>", "row of origin " + originZone.getXmlId(), zonesInOrder.size(), matrixLabel);
+            "<d>", "row of origin " + originZone.getXmlId(), zoneOrder, matrixLabel);
         for (int destinationIndex = 0; destinationIndex < xmlDestinations.size(); ++destinationIndex) {
           final var xmlDestination = xmlDestinations.get(destinationIndex);
           final Zone destinationZone = destinationsByRef ?
-              findMatrixZone(xmlIdZoneMap, xmlDestination.getRef(), "destination", matrixLabel) :
-              zonesInOrder.get(destinationIndex);
+              findMatrixZone(xmlIdZoneMap, xmlDestination.getRef(), "destination", zonesInOrder, matrixLabel) :
+              zoneOrder.get(destinationIndex);
           odDemandMatrix.setValue(originZone, destinationZone, xmlDestination.getValue() * pcu);
         }
       }
     } else if (xmlOdMatrix instanceof XMLElementOdRowMatrix) {
 
-      /* od row matrix: rows with refs or, without, in the order the zoning lists the OD zones; each row has a value for
-       * each OD zone in that order */
-      XMLElementOdRowMatrix xmlOdRowMatrix = ((XMLElementOdRowMatrix) xmlOdMatrix);
-      String separator = (xmlOdRowMatrix.getDs() == null) ?
+      /* od row matrix: each row has a value for each zone of the zone order; rows with refs or, without, following
+       * the zone order */
+      final var xmlOdRowMatrix = ((XMLElementOdRowMatrix) xmlOdMatrix);
+      final var zoneOrder = collectZoneOrder(xmlOdRowMatrix.getZoneorder(), xmlIdZoneMap, matrixLabel);
+      PlanItRunTimeException.throwIf(zoneOrder == null, "%s: row matrix has no zoneorder, which it requires" +
+          " (a v1 row matrix gives one only when all its rows have a ref)", matrixLabel);
+      final Set<Zone> zonesInOrder = new HashSet<>(zoneOrder);
+      final String separator = (xmlOdRowMatrix.getDs() == null) ?
           PlanItInputBuilder.DEFAULT_SEPARATOR: xmlOdRowMatrix.getDs();
-      separator = escapeSeparator(separator);
-      final var zonesInOrder = new ArrayList<Zone>(zones.size());
-      zones.forEach(zonesInOrder::add);
       final var xmlOdRows = xmlOdRowMatrix.getOdrows();
       final boolean rowsByRef = matrixElementsHaveRefs(
           xmlOdRows.stream().map(xmlOdRow -> xmlOdRow.getRef()).collect(Collectors.toList()),
-          "<odrow>", "matrix", zonesInOrder.size(), matrixLabel);
-
+          "<odrow>", "matrix", zoneOrder, matrixLabel);
       for (int rowIndex = 0; rowIndex < xmlOdRows.size(); ++rowIndex) {
         final var xmlOdRow = xmlOdRows.get(rowIndex);
         final Zone originZone = rowsByRef ?
-            findMatrixZone(xmlIdZoneMap, xmlOdRow.getRef(), "origin", matrixLabel) : zonesInOrder.get(rowIndex);
-        final String[] rowValuesAsString = xmlOdRow.getValue().split(separator);
-        PlanItRunTimeException.throwIf(rowValuesAsString.length != zonesInOrder.size(),
-            "%s: row of origin %s has %d values, one for each of the %d OD zones required", matrixLabel,
-            originZone.getXmlId(), rowValuesAsString.length, zonesInOrder.size());
-        for (int column = 0; column < rowValuesAsString.length; ++column) {
-          final double demand = Double.parseDouble(rowValuesAsString[column]) * pcu;
-          odDemandMatrix.setValue(originZone, zonesInOrder.get(column), demand);
-        }
+            findMatrixZone(xmlIdZoneMap, xmlOdRow.getRef(), "origin", zonesInOrder, matrixLabel) :
+            zoneOrder.get(rowIndex);
+        populateMatrixRow(
+            splitEntries(xmlOdRow.getValue(), separator), originZone, zoneOrder, pcu, odDemandMatrix, matrixLabel);
       }
 
     } else if (xmlOdMatrix instanceof XMLElementOdRawMatrix) {
-      //todo currently improper, since internal id ordering is not used when persisting (string based),
-      // hence the written out
-      // results cannot be interpreted --> throw exception until this is fixed
-      throw new PlanItRunTimeException("Unable to use ODRaw persistence , " +
-              "see https://github.com/TrafficPLANit/PLANitIO/issues/31");
 
-//      /* raw matrix */
-//      final Values xmlValues = ((XMLElementOdRawMatrix) xmlOdMatrix).getValues();
-//      String originSeparator = (xmlValues.getOs() == null) ? PlanItInputBuilder.DEFAULT_SEPARATOR : xmlValues.getOs();
-//      originSeparator = escapeSeparator(originSeparator);
-//      String destinationSeparator =
-//          (xmlValues.getDs() == null) ? PlanItInputBuilder.DEFAULT_SEPARATOR: xmlValues.getDs();
-//      destinationSeparator = escapeSeparator(destinationSeparator);
-//
-//      if (originSeparator.equals(destinationSeparator)) {
-//        populateDemandMatrixRawForEqualSeparators(xmlValues, originSeparator, pcu, odDemandMatrix, zones);
-//      } else {
-//        populateDemandMatrixRawDifferentSeparators(
-//            xmlValues, originSeparator, destinationSeparator, pcu, odDemandMatrix, zones);
-//      }
-    }       
+      /* raw matrix: all values, rows and columns following the zone order */
+      final var xmlRawMatrix = (XMLElementOdRawMatrix) xmlOdMatrix;
+      final var zoneOrder = collectZoneOrder(xmlRawMatrix.getZoneorder(), xmlIdZoneMap, matrixLabel);
+      PlanItRunTimeException.throwIf(zoneOrder == null, "%s: raw matrix has no zoneorder, which it requires",
+          matrixLabel);
+      final var xmlValues = xmlRawMatrix.getValues();
+      final String originSeparator =
+          (xmlValues.getOs() == null) ? PlanItInputBuilder.DEFAULT_SEPARATOR : xmlValues.getOs();
+      final String destinationSeparator =
+          (xmlValues.getDs() == null) ? PlanItInputBuilder.DEFAULT_SEPARATOR: xmlValues.getDs();
+      final String rawValues = xmlValues.getValue() == null ? "" : xmlValues.getValue();
+      final int numberOfZones = zoneOrder.size();
+      if (originSeparator.equals(destinationSeparator)) {
+        final var allValues = splitEntries(rawValues, originSeparator);
+        PlanItRunTimeException.throwIf(allValues.size() != numberOfZones * numberOfZones,
+            "%s: raw matrix has %d values, %d required for the %d zones in the zoneorder", matrixLabel,
+            allValues.size(), numberOfZones * numberOfZones, numberOfZones);
+        for (int row = 0; row < numberOfZones; ++row) {
+          populateMatrixRow(allValues.subList(row * numberOfZones, (row + 1) * numberOfZones), zoneOrder.get(row),
+              zoneOrder, pcu, odDemandMatrix, matrixLabel);
+        }
+      } else {
+        final var rows = splitEntries(rawValues, originSeparator);
+        PlanItRunTimeException.throwIf(rows.size() != numberOfZones,
+            "%s: raw matrix has %d rows, one for each of the %d zones in the zoneorder required", matrixLabel,
+            rows.size(), numberOfZones);
+        for (int row = 0; row < numberOfZones; ++row) {
+          populateMatrixRow(splitEntries(rows.get(row), destinationSeparator), zoneOrder.get(row), zoneOrder, pcu,
+              odDemandMatrix, matrixLabel);
+        }
+      }
+    }
   }
   
   /** settings for the reader */
@@ -570,7 +563,7 @@ public class PlanitDemandsReader extends BaseReaderImpl<Demands> implements Dema
       /* populate */
       var matrixLabel = String.format("OD matrix of time period %s and user class %s",
           timePeriod.getXmlId(), userClass.getXmlId());
-      populateDemandMatrix(xmlOdMatrix, mode.getPcu(), odDemandMatrix, odZones, matrixLabel);
+      populateDemandMatrix(xmlOdMatrix, mode.getPcu(), odDemandMatrix, matrixLabel);
       /* register */
       OdDemands duplicate = demands.registerOdDemandPcuHour(timePeriod, mode, odDemandMatrix);
       if(duplicate != null) {

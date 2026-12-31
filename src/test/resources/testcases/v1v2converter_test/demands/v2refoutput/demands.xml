@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<macroscopicdemand xmlns="http://goplanit.org/v2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://goplanit.org/v2 https://www.goplanit.org/xsd/v2/macroscopicdemandinput.xsd">
+    <id>demand1</id>
+    <demandconfiguration>
+        <travellertypes>
+            <travellertype id="1">
+                <name>Default</name>
+            </travellertype>
+        </travellertypes>
+        <userclasses>
+            <userclass id="1" moderef="1" travellertyperef="1">
+                <name>1</name>
+            </userclass>
+        </userclasses>
+        <timeperiods>
+            <timeperiod id="0">
+                <name>Time_Period_1</name>
+                <starttime>00:00:01</starttime>
+                <duration unit="s">43200</duration>
+            </timeperiod>
+            <timeperiod id="1">
+                <name>Time_Period_2</name>
+                <starttime>12:00:01</starttime>
+                <duration unit="s">43200</duration>
+            </timeperiod>
+        </timeperiods>
+    </demandconfiguration>
+    <oddemands>
+        <odrowmatrix ds="," timeperiodref="0" userclassref="1">
+            <zoneorder>1,2,3,4</zoneorder>
+            <odrow ref="1">100.00,200.00,300.00,400.00</odrow>
+            <odrow ref="2">200.00,400.00,600.00,800.00</odrow>
+            <odrow ref="3">300.00,600.00,900.00,1200.00</odrow>
+            <odrow ref="4">400.00,800.00,1200.00,1600.00</odrow>
+        </odrowmatrix>
+        <odrowmatrix ds="," timeperiodref="1" userclassref="1">
+            <zoneorder>1,2,3,4</zoneorder>
+            <odrow ref="1">100.00,200.00,300.00,400.00</odrow>
+            <odrow ref="2">200.00,400.00,600.00,800.00</odrow>
+            <odrow ref="3">300.00,600.00,900.00,1200.00</odrow>
+            <odrow ref="4">400.00,800.00,1200.00,1600.00</odrow>
+        </odrowmatrix>
+    </oddemands>
+</macroscopicdemand>

@@ -6,6 +6,7 @@ PLANitIO  Releases
 
 **Enhancements**
 
+#61 OD matrices follow their <zoneorder>: required on row and raw matrices, needed on cell-by-cell matrices without refs; raw matrices can be read again; written row matrices state their zone order; v1 row matrices convert with a zone order taken from their rows; written rows no longer end with a separator
 #39 (Partial) Support for parsing and persisting custom input properties on link and node and other entities
 #38 Prototype output type supported for bush/tree-based output
 [GENERAL] added path geometry to path output as option + test
@@ -23,8 +24,8 @@ PLANitIO  Releases
 #56 Without user classes, the default user class adopts the network's single mode whatever its id, and logs which mode it adopts; it referred to mode id 1
 #57 A user class without a mode adopts the network's single mode, and logs which; it always failed to read
 #58 A user class without a traveller type adopts the single traveller type defined, and logs which; it got none, and writing the demands back failed
-#59 A cell-by-cell OD matrix without refs takes the OD zones in the order the zoning lists them; it read as all zeros. A ref naming no OD zone, or a mix of elements with and without refs, now fails reading instead of dropping the demand
-#60 An OD row matrix has a value for each OD zone in the order the zoning lists them; rows without refs follow that order and a zone without a row has no demand from it. Both crashed reading, and columns followed the order of the rows
+#59 A cell-by-cell OD matrix without refs read as all zeros; it now follows the matrix's zone order (#61). A ref naming no OD zone, or a mix of elements with and without refs, now fails reading instead of dropping the demand
+#60 An OD row matrix without refs crashed reading, and columns followed the order of the rows; rows and columns now follow the matrix's zone order (#61), and a zone without a row has no demand from it
 
 ## 0.4.0
 

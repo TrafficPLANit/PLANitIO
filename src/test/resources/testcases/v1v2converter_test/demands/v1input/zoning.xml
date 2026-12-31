@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+	<macroscopiczoning xmlns:gml="http://www.opengis.net/gml" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://www.goplanit.org/xsd/macroscopiczoninginput.xsd">
+		<id>zoning1</id>
+		<zones>
+			<zone id="1">
+				<centroid>
+					<name>1</name>
+					<gml:Point>						
+						<gml:pos>45.256 -110.45</gml:pos>
+					</gml:Point>
+				</centroid>
+				<connectoids>
+					<connectoid id="1" noderef="21">
+						<length>1.0</length>
+					</connectoid>
+				</connectoids>
+			</zone>
+			<zone id="2">
+				<centroid>
+					<name>2</name>
+					<gml:Point>						
+						<gml:pos>45.256 -110.45</gml:pos>
+					</gml:Point>
+				</centroid>
+				<connectoids>
+					<connectoid id="2" noderef="22">
+						<length>1.0</length>
+					</connectoid>
+				</connectoids>
+			</zone>
+			<zone id="3">
+				<centroid>
+					<name>3</name>
+					<gml:Point>						
+						<gml:pos>45.256 -110.45</gml:pos>
+					</gml:Point>
+				</centroid>
+				<connectoids>
+					<connectoid id="3" noderef="23">
+						<length>1.0</length>
+					</connectoid>
+				</connectoids>
+			</zone>
+			<zone id="4">
+				<centroid>
+					<name>4</name>
+					<gml:Point>						
+						<gml:pos>45.256 -110.45</gml:pos>
+					</gml:Point>
+				</centroid>
+				<connectoids>
+					<connectoid id="4" noderef="24">
+						<length>1.0</length>
+					</connectoid>
+				</connectoids>
+			</zone>
+		</zones>
+	</macroscopiczoning>

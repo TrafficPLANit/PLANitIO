@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- cell-by-cell matrix without refs and without the zoneorder they need -->
+<macroscopicdemand xmlns="http://goplanit.org/v2">
+  <id>d1</id>
+  <demandconfiguration>
+    <timeperiods><timeperiod id="am"><duration unit="h">1</duration></timeperiod></timeperiods>
+  </demandconfiguration>
+  <oddemands>
+    <odcellbycellmatrix timeperiodref="am">
+      <o><d>0</d><d>1</d><d>2</d></o>
+      <o><d>3</d><d>0</d><d>4</d></o>
+      <o><d>5</d><d>6</d><d>0</d></o>
+    </odcellbycellmatrix>
+  </oddemands>
+</macroscopicdemand>

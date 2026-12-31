@@ -252,14 +252,14 @@ public class DemandsReaderTest {
     return cause.getMessage();
   }
 
-  /** A cell-by-cell matrix without refs takes the OD zones in the order the zoning lists them */
+  /** A cell-by-cell matrix without refs follows its zone order, not the zoning's order */
   @Test
-  public void cellByCellMatrixWithoutRefsFollowsZoningOrder() {
+  public void cellByCellMatrixWithoutRefsFollowsZoneOrder() {
     assertEquals(java.util.Map.of("a>b", 1.0, "a>c", 2.0, "b>a", 3.0, "b>c", 4.0, "c>a", 5.0, "c>b", 6.0),
         readNonZeroOdValues("cell_by_cell_no_refs"));
   }
 
-  /** A cell-by-cell matrix with refs can list zones in any order and leave cells out */
+  /** A cell-by-cell matrix with refs can list zones in any order and leave cells out, without a zone order */
   @Test
   public void cellByCellMatrixWithRefsInAnyOrder() {
     assertEquals(java.util.Map.of("a>b", 1.0, "a>c", 2.0, "c>a", 5.0, "c>b", 6.0),
@@ -267,8 +267,9 @@ public class DemandsReaderTest {
   }
 
   /**
-   * A cell-by-cell matrix is refused when a ref names no zone, when rows with and without refs are mixed, and when
-   * a matrix without refs does not have a row for each zone
+   * A cell-by-cell matrix is refused when a ref names no zone, when rows with and without refs are mixed, when
+   * elements without refs have no zone order to follow, and when a matrix without refs does not have a row for each
+   * zone of its zone order
    */
   @Test
   public void cellByCellMatrixRefusedWhenRefsDoNotIdentifyZones() {
@@ -278,20 +279,25 @@ public class DemandsReaderTest {
     message = readFailureMessage("cell_by_cell_mixed_refs");
     assertTrue(message.contains("either every <o> has a ref or none has"), message);
 
+    message = readFailureMessage("cell_by_cell_no_refs_no_zoneorder");
+    assertTrue(message.contains("<o> elements without ref follow the matrix's zoneorder, which it does not have"),
+        message);
+
     message = readFailureMessage("cell_by_cell_no_refs_row_missing");
-    assertTrue(message.contains("2 <o> elements without ref") && message.contains("3 OD zones"), message);
+    assertTrue(message.contains("2 <o> elements without ref") && message.contains("3 zones in the zoneorder"),
+        message);
   }
 
-  /** A row matrix without refs takes rows and columns in the order the zoning lists the OD zones */
+  /** A row matrix without refs follows its zone order for rows and columns, not the zoning's order */
   @Test
-  public void rowMatrixWithoutRefsFollowsZoningOrder() {
+  public void rowMatrixWithoutRefsFollowsZoneOrder() {
     assertEquals(java.util.Map.of("a>b", 1.0, "a>c", 2.0, "b>a", 3.0, "b>c", 4.0, "c>a", 5.0, "c>b", 6.0),
         readNonZeroOdValues("row_no_refs"));
   }
 
-  /** A row matrix's columns follow the zoning's order, whatever order the rows are listed in */
+  /** A row matrix's columns follow its zone order, whatever order the rows are listed in */
   @Test
-  public void rowMatrixColumnsFollowZoningOrder() {
+  public void rowMatrixColumnsFollowZoneOrder() {
     assertEquals(java.util.Map.of("a>b", 1.0, "a>c", 2.0, "b>a", 3.0, "b>c", 4.0, "c>a", 5.0, "c>b", 6.0),
         readNonZeroOdValues("row_refs_other_order"));
   }
@@ -303,19 +309,96 @@ public class DemandsReaderTest {
         readNonZeroOdValues("row_missing_row"));
   }
 
+  /** A zone order may list some zones only, with its own separator: zones not listed have no demand */
+  @Test
+  public void zoneOrderWithSomeZonesAndOwnSeparator() {
+    assertEquals(java.util.Map.of("a>c", 2.0, "c>a", 5.0), readNonZeroOdValues("zoneorder_subset_with_sep"));
+  }
+
   /**
-   * A row matrix is refused when a row has another number of values than there are OD zones, when rows with and
-   * without refs are mixed, and when a ref names no zone
+   * A row matrix is refused without a zone order, when a row has another number of values than the zone order has
+   * zones, when rows with and without refs are mixed, when a ref names no zone, and when a row's zone is not in the
+   * zone order
    */
   @Test
   public void rowMatrixRefusedWhenRowsDoNotIdentifyZones() {
-    var message = readFailureMessage("row_wrong_count");
-    assertTrue(message.contains("row of origin b has 2 values") && message.contains("3 OD zones"), message);
+    var message = readFailureMessage("row_no_zoneorder");
+    assertTrue(message.contains("row matrix has no zoneorder, which it requires") && message.contains("am"), message);
+
+    message = readFailureMessage("row_wrong_count");
+    assertTrue(message.contains("row of origin b has 2 values") && message.contains("3 zones in the zoneorder"),
+        message);
 
     message = readFailureMessage("row_mixed_refs");
     assertTrue(message.contains("either every <odrow> has a ref or none has"), message);
 
     message = readFailureMessage("row_unknown_ref");
     assertTrue(message.contains("origin ref x names no OD zone") && message.contains("am"), message);
+
+    message = readFailureMessage("row_ref_not_in_zoneorder");
+    assertTrue(message.contains("origin ref c is not in the matrix's zoneorder"), message);
+  }
+
+  /** A zone order is refused when it lists a zone that is no OD zone, or a zone more than once */
+  @Test
+  public void zoneOrderRefusedWhenItDoesNotIdentifyZones() {
+    var message = readFailureMessage("zoneorder_unknown_zone");
+    assertTrue(message.contains("zoneorder lists x, which names no OD zone") && message.contains("am"), message);
+
+    message = readFailureMessage("zoneorder_duplicate");
+    assertTrue(message.contains("zoneorder lists a more than once"), message);
+  }
+
+  /** A raw matrix's rows and columns follow its zone order, with one separator or with separate ones */
+  @Test
+  public void rawMatrixFollowsZoneOrder() {
+    var expected = java.util.Map.of("a>b", 1.0, "a>c", 2.0, "b>a", 3.0, "b>c", 4.0, "c>a", 5.0, "c>b", 6.0);
+    assertEquals(expected, readNonZeroOdValues("raw_same_sep"));
+    assertEquals(expected, readNonZeroOdValues("raw_different_sep"));
+  }
+
+  /** A raw matrix is refused without a zone order, or when its values or rows do not match the zone order */
+  @Test
+  public void rawMatrixRefusedWhenValuesDoNotMatchZoneOrder() {
+    var message = readFailureMessage("raw_no_zoneorder");
+    assertTrue(message.contains("raw matrix has no zoneorder, which it requires"), message);
+
+    message = readFailureMessage("raw_wrong_count");
+    assertTrue(message.contains("raw matrix has 8 values, 9 required for the 3 zones in the zoneorder"), message);
+
+    message = readFailureMessage("raw_wrong_row_count");
+    assertTrue(message.contains("raw matrix has 2 rows, one for each of the 3 zones in the zoneorder"), message);
+  }
+
+  /** Written row matrices state their zone order, and read back to the same values */
+  @Test
+  public void writtenRowMatrixStatesZoneOrder() throws Exception {
+    var directory = Path.of(DEMANDS_TEST_PATH.toString(), "raw_same_sep").toString();
+    MacroscopicNetwork network = PlanitNetworkReaderFactory.create(directory).read();
+    var zoning = PlanitZoningReaderFactory.create(directory, network).read();
+    var demands = PlanitDemandsReaderFactory.create(directory, network, zoning).read();
+
+    var outputDirectory = Files.createTempDirectory("planit_demands_zone_order");
+    try {
+      PlanitDemandsWriterFactory.create(outputDirectory.toString(), zoning).write(demands);
+      var written = Files.readString(outputDirectory.resolve("demands.xml"));
+      assertTrue(written.contains("<zoneorder>a,b,c</zoneorder>"), written);
+
+      var demandsReadBack = PlanitDemandsReaderFactory.create(outputDirectory.toString(), network, zoning).read();
+      var mode = demands.userClasses.getFirst().getMode();
+      var original = demands.get(mode, demands.timePeriods.getFirst());
+      var readBack = demandsReadBack.get(demandsReadBack.userClasses.getFirst().getMode(),
+          demandsReadBack.timePeriods.getFirst());
+      for (var origin : zoning.getOdZones()) {
+        for (var destination : zoning.getOdZones()) {
+          assertEquals(original.getValue(origin, destination), readBack.getValue(origin, destination), 1e-9,
+              origin.getXmlId() + ">" + destination.getXmlId());
+        }
+      }
+    } finally {
+      try (var files = Files.walk(outputDirectory)) {
+        files.sorted(Comparator.reverseOrder()).forEach(file -> file.toFile().delete());
+      }
+    }
   }
 }

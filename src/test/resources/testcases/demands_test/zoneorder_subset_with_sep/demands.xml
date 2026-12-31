@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- zoneorder listing a and c only, separated by spaces, with values separated by semicolons: zone b has no demand -->
+<macroscopicdemand xmlns="http://goplanit.org/v2">
+  <id>d1</id>
+  <demandconfiguration>
+    <timeperiods><timeperiod id="am"><duration unit="h">1</duration></timeperiod></timeperiods>
+  </demandconfiguration>
+  <oddemands>
+    <odrowmatrix timeperiodref="am" ds=";">
+      <zoneorder sep=" ">a c</zoneorder>
+      <odrow>0;2</odrow>
+      <odrow>5;0</odrow>
+    </odrowmatrix>
+  </oddemands>
+</macroscopicdemand>

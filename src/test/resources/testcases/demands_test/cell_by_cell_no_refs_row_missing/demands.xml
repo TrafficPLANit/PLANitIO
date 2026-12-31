@@ -7,6 +7,7 @@
   </demandconfiguration>
   <oddemands>
     <odcellbycellmatrix timeperiodref="am">
+      <zoneorder>a,b,c</zoneorder>
       <o><d>0</d><d>1</d><d>2</d></o>
       <o><d>3</d><d>0</d><d>4</d></o>
     </odcellbycellmatrix>

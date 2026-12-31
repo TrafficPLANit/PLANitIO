@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- cell-by-cell matrix without refs: zones in the order the zoning lists them, c, a, b -->
+<!-- cell-by-cell matrix without refs: origins and destinations follow the zoneorder a, b, c, not the zoning's order c, a, b -->
 <macroscopicdemand xmlns="http://goplanit.org/v2">
   <id>d1</id>
   <demandconfiguration>
@@ -7,9 +7,10 @@
   </demandconfiguration>
   <oddemands>
     <odcellbycellmatrix timeperiodref="am">
-      <o><d>0</d><d>5</d><d>6</d></o>
-      <o><d>2</d><d>0</d><d>1</d></o>
-      <o><d>4</d><d>3</d><d>0</d></o>
+      <zoneorder>a,b,c</zoneorder>
+      <o><d>0</d><d>1</d><d>2</d></o>
+      <o><d>3</d><d>0</d><d>4</d></o>
+      <o><d>5</d><d>6</d><d>0</d></o>
     </odcellbycellmatrix>
   </oddemands>
 </macroscopicdemand>
