@@ -38,6 +38,9 @@ import org.xmlunit.builder.Input;
 import org.xmlunit.matchers.CompareMatcher;
 
 import java.nio.file.Path;
+import org.goplanit.xml.utils.JAXBUtils;
+import java.nio.file.Files;
+import java.io.File;
 import java.time.Duration;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
@@ -335,6 +338,9 @@ public class SimpleDiscreteDemandReaderWriterTest extends TestBase {
           /* xml unit functionality comparing the two files */
           Input.fromFile(theOutputFile),
           CompareMatcher.isSimilarTo(Input.fromFile(theRefFile)));
+
+      /* the file written conforms to the schema, a tour's start and end time included */
+      JAXBUtils.validateXml(new File(theOutputFile), discreteDemandsSchema());
 
       deleteFile(theOutputFile);
     } catch (final Exception e) {
@@ -752,6 +758,17 @@ public class SimpleDiscreteDemandReaderWriterTest extends TestBase {
   }
 
   /**
+   * The v2 discrete demands schema of the PLANit XML generator these tests run with
+   *
+   * @return location of the schema
+   */
+  private static String discreteDemandsSchema() {
+    var schema = SimpleDiscreteDemandReaderWriterTest.class.getResource("/xsd/v2/discretedemandinput.xsd");
+    assertNotNull(schema, "v2 discrete demands schema not on the classpath");
+    return schema.toString();
+  }
+
+  /**
    * Read the discrete demands in a folder of the discrete demands test cases, on the network and zoning of these tests
    *
    * @param folder of the test case
@@ -797,16 +814,30 @@ public class SimpleDiscreteDemandReaderWriterTest extends TestBase {
   }
 
   /**
-   * A tour starting after it ends is skipped, with its trips (PLANitIO #64): it does not stay behind
+   * A tour starting after it ends is skipped, with its trips (PLANitIO #64): it does not stay behind. A tour without
+   * its start and end time is refused by the schema already, as the reader requires both
    */
   @Test
-  public void testTourWithInvalidTimesLeavesNothingBehind() {
+  public void testTourWithInvalidOrMissingTimes() throws Exception {
     var discreteDemands = readTestCase("tour_invalid_times");
     assertEquals(4, discreteDemands.getPersons().size());
     assertEquals(5, discreteDemands.getTours().size());
     assertNull(discreteDemands.getTours().getByXmlId("1"));
     assertEquals(11, discreteDemands.getTrips().size());
     assertNothingLeftBehind(discreteDemands);
+
+    var reference = Path.of(TEST_CASE_PATH.toString(), "discrete_demands_test", "reference", "discrete_demands.xml");
+    var withoutEndTime = Files.readString(reference).replace(
+        "start_time=\"10:00:00\" end_time=\"13:00:00\"", "start_time=\"10:00:00\"");
+    var file = Files.createTempFile("discrete_demands_without_end_time", ".xml");
+    try {
+      Files.writeString(file, withoutEndTime);
+      JAXBUtils.validateXml(reference.toFile(), discreteDemandsSchema());
+      var exception = assertThrows(Exception.class, () -> JAXBUtils.validateXml(file.toFile(), discreteDemandsSchema()));
+      assertTrue(exception.getMessage().contains("end_time"), exception.getMessage());
+    } finally {
+      Files.deleteIfExists(file);
+    }
   }
 
   /**
