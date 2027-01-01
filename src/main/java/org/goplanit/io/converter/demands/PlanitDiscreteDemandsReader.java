@@ -25,10 +25,12 @@ import org.goplanit.utils.time.TimePeriod;
 import org.goplanit.utils.wrapper.MapWrapperImpl;
 import org.goplanit.utils.zoning.OdZone;
 import org.goplanit.xml.generated.v2.*;
+import org.goplanit.xml.utils.PlanitNamespacePrefixMapper;
 import org.goplanit.zoning.Zoning;
 
 import java.time.LocalTime;
 import java.util.*;
+import javax.xml.namespace.QName;
 import java.util.logging.Logger;
 
 import static org.goplanit.io.converter.demands.TimePeriodXmlUtils.parseTimePeriod;
@@ -533,43 +535,28 @@ public class PlanitDiscreteDemandsReader extends BaseReaderImpl<DiscreteDemands>
       if (xmlSchedule == null) {
         continue;
       }
-      var xmlScheduleChoices = xmlSchedule.getTourrevesAndTripreves();
-      if (xmlScheduleChoices == null || xmlScheduleChoices.isEmpty()) {
+      // TODO: a schedule lists tours only; trips that belong to no tour, listed by a tripref, follow with
+      //  https://github.com/TrafficPLANit/PLANitIO/issues/62
+      var xmlTourRefs = xmlSchedule.getTourreves();
+      if (xmlTourRefs == null || xmlTourRefs.isEmpty()) {
         continue;
       }
 
       // process schedule in order as that is how it is supposed to be registered on the person
       var domainSchedule = person.getSchedule();
-      for (Object xmlChoice : xmlScheduleChoices) {
-
-        // Case A: The entry is a reference to a Tour (<tourref ref="..." />)
-        if (xmlChoice instanceof Tourref) {
-          var tourRef = (Tourref) xmlChoice;
-          var tour = getBySourceId(TourImpl.class, tourRef.getRef());
-          if (tour == null) {
-            LOGGER.severe(String.format(
-                "Person (%s) schedule references Tour ID '%s' which cannot be found. Skipping schedule leg.",
-                xmlPerson.getId(), tourRef.getRef()));
-            continue;
-          }
-          /* a person's schedule holds a participation in the tour rather than the tour itself, so that one tour can
-           * be shared by several persons. An absent role means the tour belongs to this person; a tour with more
-           * than one primary participant is rejected by the model as invalid. An absent driver means not known */
-          domainSchedule.add(tour.addParticipant(
-              person, XmlEnumConversionUtil.xmlToPlanit(tourRef.getRole()), tourRef.isDriver()));
+      for (var tourRef : xmlTourRefs) {
+        var tour = getBySourceId(TourImpl.class, tourRef.getRef());
+        if (tour == null) {
+          LOGGER.severe(String.format(
+              "Person (%s) schedule references Tour ID '%s' which cannot be found. Skipping schedule leg.",
+              xmlPerson.getId(), tourRef.getRef()));
+          continue;
         }
-        // Case B: The entry is a direct reference to a standalone Trip (<tripref ref="..." />) --> not allowed at top
-        //         level
-        else if (xmlChoice instanceof Tripref) {
-          var tripRef = (Tripref) xmlChoice;
-          var trip = getBySourceId(TripImpl.class, tripRef.getRef());
-
-          LOGGER.severe(String.format("Person schedule can only have tour's as top-level entries, found a trip (%s) " +
-              "for person (%s), this is not yet supported, skip", person.getIdsAsString(), trip.getIdsAsString()));
-        }else {
-          LOGGER.warning(String.format("Unrecognized JAXB polymorphic schedule type '%s' for Person (%s).",
-              xmlChoice.getClass().getSimpleName(), xmlPerson.getId()));
-        }
+        /* a person's schedule holds a participation in the tour rather than the tour itself, so that one tour can
+         * be shared by several persons. An absent role means the tour belongs to this person; a tour with more
+         * than one primary participant is rejected by the model as invalid. An absent driver means not known */
+        domainSchedule.add(tour.addParticipant(
+            person, XmlEnumConversionUtil.xmlToPlanit(tourRef.getRole()), tourRef.isDriver()));
       }
     }
   }
@@ -783,6 +770,11 @@ public class PlanitDiscreteDemandsReader extends BaseReaderImpl<DiscreteDemands>
     populateTourSchedules();
   }
 
+  /** Elements removed from the schema, which stop the reading rather than being skipped: a tripref listed a trip that
+   * belongs to no tour in a person's schedule, see https://github.com/TrafficPLANit/PLANitIO/issues/62 */
+  private static final Set<QName> ELEMENTS_REMOVED_FROM_SCHEMA =
+      Set.of(new QName(PlanitNamespacePrefixMapper.NAMESPACE_V2_URI, "tripref"));
+
   /** XSD to validate input XML files against, the latest version's on goplanit.org */
   public static final String DISCRETE_DEMAND_XSD_FILE = PlanitSchema.DISCRETE_DEMAND_XSD_SCHEMA_URI_DEV;
 
@@ -819,6 +811,7 @@ public class PlanitDiscreteDemandsReader extends BaseReaderImpl<DiscreteDemands>
     this.xmlParser = new PlanitXmlJaxbParser<>(
         XMLElementDiscreteDemand.class,
         XMLElementDiscreteDemand.class); // no legacy version yet
+    this.xmlParser.setElementsRemovedFromSchema(ELEMENTS_REMOVED_FROM_SCHEMA);
 
     this.settings = settings;
 

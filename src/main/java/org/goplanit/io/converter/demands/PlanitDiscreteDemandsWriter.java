@@ -249,7 +249,7 @@ public class PlanitDiscreteDemandsWriter extends PlanitWriterImpl<DiscreteDemand
     }
 
     //Map the live polymorphic collection list
-    var xmlElements = xmlSchedule.getTourrevesAndTripreves();
+    var xmlElements = xmlSchedule.getTourreves();
     for (var element : domainSchedule) {
       if (element == null) continue;
 
@@ -273,17 +273,11 @@ public class PlanitDiscreteDemandsWriter extends PlanitWriterImpl<DiscreteDemand
 
       } else if (element instanceof TripImpl) {
 
-        var xmlTripRef = new Tripref();
-        var tripId = getPrimaryIdMapper().getTripClassIdMapper().apply((Trip)element);
-        if (StringUtils.isNullOrBlank(tripId)) {
-          LOGGER.severe(String.format("Trip reference ID is null for person (%s), skipping trip entry",
-              domainPerson.getIdsAsString()));
-          continue;
-        }
-
-        xmlTripRef.setRef(tripId);
-        // xmlTripRef.setDescr(element.getDescription()); // Optional
-        xmlElements.add(xmlTripRef);
+        // TODO: trips that belong to no tour cannot be written yet, see
+        //  https://github.com/TrafficPLANit/PLANitIO/issues/62
+        LOGGER.severe(String.format("Trip (%s) in the schedule of person (%s) belongs to no tour, which cannot be " +
+            "written yet (see PLANitIO issue #62), skipped", ((Trip) element).getIdsAsString(),
+            domainPerson.getIdsAsString()));
 
       } else {
         LOGGER.warning(String.format("Unknown schedule element type encountered (%s) for person (%s), skipped",
@@ -426,6 +420,7 @@ public class PlanitDiscreteDemandsWriter extends PlanitWriterImpl<DiscreteDemand
       xmlTrip.setId(mappedId);
 
       // Map and validate Parent Tour Reference (Required by XSD)
+      // TODO: trips that belong to no tour cannot be written yet, see https://github.com/TrafficPLANit/PLANitIO/issues/62
       if (domainTrip.getTour() == null) {
         LOGGER.severe(String.format(
             "Trip (%s) is missing its parent Tour object reference. Skipping invalid trip structure.",

@@ -26,6 +26,7 @@ PLANitIO  Releases
 #58 A user class without a traveller type adopts the single traveller type defined, and logs which; it got none, and writing the demands back failed
 #59 A cell-by-cell OD matrix without refs read as all zeros; it now follows the matrix's zone order (#61). A ref naming no OD zone, or a mix of elements with and without refs, now fails reading instead of dropping the demand
 #60 An OD row matrix without refs crashed reading, and columns followed the order of the rows; rows and columns now follow the matrix's zone order (#61), and a zone without a row has no demand from it
+#63 A tripref in a person's discrete demands schedule was skipped with a misleading message, or crashed reading when naming no trip; it is removed from the v2 schema (PLANitXMLGenerator #45) and now stops reading with an error naming it. Trips that belong to no tour are planned (#62); until then the writer reports and skips them
 
 ## 0.4.0
 

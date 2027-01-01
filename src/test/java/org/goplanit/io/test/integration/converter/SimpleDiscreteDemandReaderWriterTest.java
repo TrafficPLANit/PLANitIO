@@ -1,6 +1,7 @@
 package org.goplanit.io.test.integration.converter;
 
 import org.goplanit.demands.discrete.DiscreteDemands;
+import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.demands.discrete.household.Household;
 import org.goplanit.demands.discrete.person.EmploymentStatus;
 import org.goplanit.demands.discrete.person.Person;
@@ -678,6 +679,75 @@ public class SimpleDiscreteDemandReaderWriterTest extends TestBase {
     }
     for (var studyStatus : StudyStatus.values()) {
       assertEquals(studyStatus, XmlEnumConversionUtil.xmlToPlanit(XmlEnumConversionUtil.planitToXml(studyStatus)));
+    }
+  }
+
+  /**
+   * A tripref in a person's schedule, removed from the schema as trips that belong to no tour are not yet supported
+   * (PLANitIO #62), stops the reading rather than being skipped silently
+   */
+  @Test
+  public void testTripRefInScheduleStopsReading() {
+    var network = createNetwork();
+    var zoning = createZoning(network);
+    var inputDir = Path.of(TEST_CASE_PATH.toString(), "discrete_demands_test", "tripref_in_schedule");
+    var reader = PlanitDiscreteDemandsReaderFactory.create(inputDir.toAbsolutePath().toString(), network, zoning);
+    var exception = assertThrows(PlanItRunTimeException.class, reader::read);
+    var cause = exception.getCause();
+    assertNotNull(cause);
+    assertTrue(cause.getMessage().contains("Element tripref at line 17 was removed from the schema"), cause.getMessage());
+  }
+
+  /**
+   * A trip that belongs to no tour, directly in a person's schedule, cannot be written yet (PLANitIO #62): the writer
+   * skips it, and writes the person's tours and their trips as usual
+   */
+  @Test
+  public void testTripWithoutTourIsNotWritten() {
+    final Path outputDir = Path.of(TEST_CASE_PATH.toString(), "discrete_demands_test", "trip_without_tour");
+    try {
+      var network = createNetwork();
+      var zoning = createZoning(network);
+      var carMode = network.getModes().get(PredefinedModeType.CAR);
+      var zone0 = zoning.getOdZones().getByXmlId("0");
+      var zone1 = zoning.getOdZones().getByXmlId("1");
+
+      var discreteDemands = new DiscreteDemands(network.getIdGroupingToken());
+      discreteDemands.getTimePeriods().getFactory().registerNew("all day", 0, 24 * 3600);
+      var household = discreteDemands.getHouseholds().getFactory().registerNew();
+      household.setZone(zone0);
+      var person = discreteDemands.getPersons().getFactory().registerNew(household);
+
+      var tour = discreteDemands.getTours().getFactory().registerNew(
+          person, zone0, zone1, LocalTime.of(8, 0), LocalTime.of(17, 0), true);
+      tour.setPurpose(PURPOSE_WORK);
+      var outbound = discreteDemands.getTrips().getFactory().registerNew(tour, DirectionBound.OUTBOUND, true);
+      outbound.setMode(carMode);
+      outbound.syncStartTimeToTourStartTime();
+
+      var tripWithoutTour = discreteDemands.getTrips().getFactory().registerNew();
+      tripWithoutTour.setMode(carMode);
+      tripWithoutTour.setStartTime(LocalTime.of(19, 0));
+      person.getSchedule().add(tripWithoutTour);
+
+      var writer = PlanitDiscreteDemandsWriterFactory.create(outputDir.toAbsolutePath().toString(), network, zoning);
+      writer.setIdMapperType(IdMapperType.ID);
+      writer.write(discreteDemands);
+
+      var readBack = (DiscreteDemands) PlanitDiscreteDemandsReaderFactory.create(
+          outputDir.toAbsolutePath().toString(), network, zoning).read();
+      assertEquals(1, readBack.getPersons().size());
+      assertEquals(1, readBack.getTours().size());
+      assertEquals(1, readBack.getTrips().size(), "only the trip of the tour is written");
+      var readPerson = readBack.getPersons().iterator().next();
+      assertEquals(1, readPerson.getSchedule().size());
+      assertTrue(readPerson.getSchedule().get(0) instanceof ParticipantTour);
+
+      deleteFile(Path.of(outputDir.toString(), "discrete_demands.xml").toString());
+    } catch (final Exception e) {
+      e.printStackTrace();
+      LOGGER.severe(e.getMessage());
+      fail(e.getMessage());
     }
   }
 
