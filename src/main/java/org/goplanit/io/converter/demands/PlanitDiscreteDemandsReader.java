@@ -5,6 +5,7 @@ import org.goplanit.converter.demands.DiscreteDemandsReader;
 import org.goplanit.demands.discrete.DiscreteDemands;
 import org.goplanit.demands.discrete.DiscreteDemandsModifierUtils;
 import org.goplanit.demands.discrete.household.Household;
+import org.goplanit.demands.discrete.tour.Tour;
 import org.goplanit.demands.discrete.person.Person;
 import org.goplanit.demands.discrete.person.PersonUtils;
 import org.goplanit.demands.discrete.tour.TourImpl;
@@ -201,7 +202,15 @@ public class PlanitDiscreteDemandsReader extends BaseReaderImpl<DiscreteDemands>
         continue;
       }
 
-      // Instantiate via PLANit factory layout
+      var zone = (OdZone) getBySourceId(OdZone.getOdZoneIdClass(),xmlHousehold.getZoneref());
+      if (zone == null) {
+        LOGGER.severe(String.format(
+            "Household (%s) references zone ID '%s' which cannot be found in the registered network zoning. Skipping.",
+            xmlHousehold.getId(), xmlHousehold.getZoneref()));
+        continue;
+      }
+
+      // Instantiate via PLANit factory layout, only once all checks passed so a skipped household leaves nothing behind
       var household = householdsContainer.getFactory().registerNew();
 
       // Map foundational properties
@@ -210,13 +219,6 @@ public class PlanitDiscreteDemandsReader extends BaseReaderImpl<DiscreteDemands>
         household.setExternalId(xmlHousehold.getExternalid());
       }
 
-      var zone = (OdZone) getBySourceId(OdZone.getOdZoneIdClass(),xmlHousehold.getZoneref());
-      if (zone == null) {
-        LOGGER.severe(String.format(
-            "Household (%s) references zone ID '%s' which cannot be found in the registered network zoning. Skipping.",
-            xmlHousehold.getId(), xmlHousehold.getZoneref()));
-        continue;
-      }
       household.setZone(zone);
 
       // cars and income, each not known when absent
@@ -351,15 +353,6 @@ public class PlanitDiscreteDemandsReader extends BaseReaderImpl<DiscreteDemands>
         continue;
       }
 
-      // Instantiate via PLANit factory layout
-      var tour = toursContainer.getFactory().registerNew();
-      tour.setXmlId(xmlTour.getId());
-      tour.setPurpose(xmlTour.getPurp());
-      tour.setOrigin(originZone);
-      tour.setDestination(destinationZone);
-      // currently we can only determine the person of a tour through nested tour in person schedule
-      // parent tour we can set
-
       var startTime = xmlTour.getStartTime();
       var endTime = xmlTour.getEndTime();
       if (startTime == null || endTime == null) {
@@ -374,9 +367,18 @@ public class PlanitDiscreteDemandsReader extends BaseReaderImpl<DiscreteDemands>
             "Tour (%s) has an invalid temporal layout: start_time (%s) occurs after end_time (%s). " +
                 "Skipping corrupt tour structure.",
             xmlTour.getId(), startTime, endTime));
-        isInvalidOrder(startTime, endTime);
         continue;
       }
+
+      // Instantiate via PLANit factory layout, only once all checks passed so a skipped tour leaves nothing behind
+      var tour = toursContainer.getFactory().registerNew();
+      tour.setXmlId(xmlTour.getId());
+      tour.setPurpose(xmlTour.getPurp());
+      tour.setOrigin(originZone);
+      tour.setDestination(destinationZone);
+      // currently we can only determine the person of a tour through nested tour in person schedule
+      // parent tour we can set
+
       tour.setStartEndTime(startTime, endTime);
 
       // we do post loop for parent-tours, since they may not all be parsed yet
@@ -465,7 +467,18 @@ public class PlanitDiscreteDemandsReader extends BaseReaderImpl<DiscreteDemands>
       }
       var direction = XmlEnumConversionUtil.xmlToPlanit(xmlTrip.getDirection());
 
-      // object and ids
+      // Resolve via modes, xml indexed, and assumed writer has accounted for predefined modes being mapped to their
+      // names as XML id
+      // todo: using xml id with contextual information should be phased out, deal with predefined modes in
+      //  IO differently
+      var mode = modesByXmlId.get(xmlTrip.getMode());
+      if (mode == null) {
+        discardedTripsByMode.computeIfAbsent(
+            xmlTrip.getMode(), (s) -> new HashSet<>()).add(xmlTrip.getId()); // add missing trip by mode
+        continue;
+      }
+
+      // object and ids, only once all checks passed so a skipped trip leaves nothing behind
       var trip = tripsContainer.getFactory().registerNew(parentTour, direction, false);
       trip.setXmlId(xmlTrip.getId());
       if (!StringUtils.isNullOrBlank(xmlTrip.getExternalid())) {
@@ -484,16 +497,6 @@ public class PlanitDiscreteDemandsReader extends BaseReaderImpl<DiscreteDemands>
         trip.setPurpose(xmlTrip.getPurp());
       }
 
-      // Resolve via modes, xml indexed, and assumed writer has accounted for predefined modes being mapped to their
-      // names as XML id
-      // todo: using xml id with contextual information should be phased out, deal with predefined modes in
-      //  IO differently
-      var mode = modesByXmlId.get(xmlTrip.getMode());
-      if (mode == null) {
-        var missingTrips = discardedTripsByMode.computeIfAbsent(
-            xmlTrip.getMode(), (s) -> new HashSet<>()).add(xmlTrip.getId()); // add missing trip by mode
-        continue;
-      }
       trip.setMode(mode);
 
       // Spatial Reference Resolution (Origin & Destination Zones) - optional for trips as is most cases derivable
@@ -690,6 +693,30 @@ public class PlanitDiscreteDemandsReader extends BaseReaderImpl<DiscreteDemands>
   }
 
   /**
+   * Remove each tour nobody takes part in, with its sub-tours and trips, through the modifier, and report them in a
+   * single entry. Such a tour is left when the persons taking part in it were skipped or rejected, or when no schedule
+   * refers to it
+   */
+  private void removeToursNobodyTakesPartIn() {
+    var modifier = discreteDemands.getDiscreteDemandsModifier();
+    var tours = discreteDemands.getTours();
+    var removedTours = new ArrayList<Tour>();
+    for (var tour : new ArrayList<>(tours.toCollection())) {
+      /* a sub-tour of a tour removed before is gone with it */
+      if (tours.get(tour.getId()) == null || !tour.getParticipantTours().isEmpty()) {
+        continue;
+      }
+      removedTours.add(tour);
+      modifier.removeTour(tour, false);
+    }
+    if (removedTours.isEmpty()) {
+      return;
+    }
+    LOGGER.warning(String.format("Removed %d tours nobody takes part in, with their sub-tours and trips, tours %s",
+        removedTours.size(), ExternalIdAbleUtils.toIdsAsString(removedTours, StringUtils.DEFAULT_MAX_LISTED_ENTRIES)));
+  }
+
+  /**
    * Log stats from parsing
    */
   private void logStatsAndCleanup() {
@@ -715,6 +742,7 @@ public class PlanitDiscreteDemandsReader extends BaseReaderImpl<DiscreteDemands>
     }
 
     rejectNonChronologicalPersons();
+    removeToursNobodyTakesPartIn();
 
     // parsed info
     discreteDemands.logInfo(LoggingUtils.discreteDemandsPrefix(discreteDemands.getId()));

@@ -751,4 +751,100 @@ public class SimpleDiscreteDemandReaderWriterTest extends TestBase {
     }
   }
 
+  /**
+   * Read the discrete demands in a folder of the discrete demands test cases, on the network and zoning of these tests
+   *
+   * @param folder of the test case
+   * @return discrete demands read
+   */
+  private static DiscreteDemands readTestCase(String folder) {
+    var network = createNetwork();
+    var zoning = createZoning(network);
+    var inputDir = Path.of(TEST_CASE_PATH.toString(), "discrete_demands_test", folder);
+    return (DiscreteDemands) PlanitDiscreteDemandsReaderFactory.create(
+        inputDir.toAbsolutePath().toString(), network, zoning).read();
+  }
+
+  /**
+   * Assert that nothing a reader skipped is left behind: each household has a zone, each tour has participants, and
+   * each trip has a mode and is in the schedule of a tour that is part of the result
+   *
+   * @param discreteDemands to check
+   */
+  private static void assertNothingLeftBehind(DiscreteDemands discreteDemands) {
+    discreteDemands.getHouseholds().forEach(h -> assertNotNull(h.getZone(), "household without zone"));
+    discreteDemands.getTours().forEach(
+        t -> assertFalse(t.getParticipantTours().isEmpty(), "tour nobody takes part in " + t.getXmlId()));
+    for (var trip : discreteDemands.getTrips()) {
+      assertNotNull(trip.getMode(), "trip without mode " + trip.getXmlId());
+      assertNotNull(discreteDemands.getTours().get(trip.getTour().getId()), "trip of a removed tour " + trip.getXmlId());
+      assertTrue(trip.getTour().getSchedule().contains(trip), "trip not in its tour " + trip.getXmlId());
+    }
+  }
+
+  /**
+   * A household whose zone cannot be found is skipped with its persons (PLANitIO #64): the household does not stay
+   * behind, and the tours only its persons took part in are removed with their trips
+   */
+  @Test
+  public void testHouseholdWithUnknownZoneLeavesNothingBehind() {
+    var discreteDemands = readTestCase("household_unknown_zone");
+    assertEquals(1, discreteDemands.getHouseholds().size());
+    assertEquals(2, discreteDemands.getPersons().size());
+    assertEquals(4, discreteDemands.getTours().size(), "tours 2 and 3 of the persons skipped are removed");
+    assertEquals(9, discreteDemands.getTrips().size());
+    assertNothingLeftBehind(discreteDemands);
+  }
+
+  /**
+   * A tour starting after it ends is skipped, with its trips (PLANitIO #64): it does not stay behind
+   */
+  @Test
+  public void testTourWithInvalidTimesLeavesNothingBehind() {
+    var discreteDemands = readTestCase("tour_invalid_times");
+    assertEquals(4, discreteDemands.getPersons().size());
+    assertEquals(5, discreteDemands.getTours().size());
+    assertNull(discreteDemands.getTours().getByXmlId("1"));
+    assertEquals(11, discreteDemands.getTrips().size());
+    assertNothingLeftBehind(discreteDemands);
+  }
+
+  /**
+   * A trip with a mode the network does not have is skipped, and its tour removed (PLANitIO #64): the trip does not
+   * stay behind
+   */
+  @Test
+  public void testTripWithUnknownModeLeavesNothingBehind() {
+    var discreteDemands = readTestCase("trip_unknown_mode");
+    assertEquals(5, discreteDemands.getTours().size());
+    assertNull(discreteDemands.getTours().getByXmlId("1"));
+    assertEquals(11, discreteDemands.getTrips().size());
+    assertNull(discreteDemands.getTrips().getByXmlId("1"));
+    assertNothingLeftBehind(discreteDemands);
+  }
+
+  /**
+   * A tour no schedule refers to is removed with its trips (PLANitIO #64)
+   */
+  @Test
+  public void testTourInNoScheduleIsRemoved() {
+    var discreteDemands = readTestCase("tour_in_no_schedule");
+    assertEquals(4, discreteDemands.getPersons().size());
+    assertEquals(5, discreteDemands.getTours().size());
+    assertNull(discreteDemands.getTours().getByXmlId("3"));
+    assertEquals(11, discreteDemands.getTrips().size());
+    assertNothingLeftBehind(discreteDemands);
+  }
+
+  /**
+   * The reference discrete demands leave nothing behind either
+   */
+  @Test
+  public void testReferenceLeavesNothingBehind() {
+    var discreteDemands = readTestCase("reference");
+    assertEquals(6, discreteDemands.getTours().size());
+    assertEquals(13, discreteDemands.getTrips().size());
+    assertNothingLeftBehind(discreteDemands);
+  }
+
 }

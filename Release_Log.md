@@ -27,6 +27,7 @@ PLANitIO  Releases
 #59 A cell-by-cell OD matrix without refs read as all zeros; it now follows the matrix's zone order (#61). A ref naming no OD zone, or a mix of elements with and without refs, now fails reading instead of dropping the demand
 #60 An OD row matrix without refs crashed reading, and columns followed the order of the rows; rows and columns now follow the matrix's zone order (#61), and a zone without a row has no demand from it
 #63 A tripref in a person's discrete demands schedule was skipped with a misleading message, or crashed reading when naming no trip; it is removed from the v2 schema (PLANitXMLGenerator #45) and now stops reading with an error naming it. Trips that belong to no tour are planned (#62); until then the writer reports and skips them
+#64 Reading discrete demands left behind what it skipped: a household with an unknown zone, a tour with invalid times and a trip with an unknown mode stayed in the result, and so did tours nobody takes part in, such as those of skipped persons. These are now checked before registering, and tours nobody takes part in are removed with their sub-tours and trips through the modifier, with a warning
 
 ## 0.4.0
 
