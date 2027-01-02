@@ -3,6 +3,7 @@ package org.goplanit.io.converter.network;
 import java.math.BigInteger;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -469,17 +470,7 @@ public class PlanitNetworkWriter extends UnTypedPlanitCrsWriterImpl<LayeredNetwo
     }
 
     if(link.hasInputProperty()){
-      //todo only supporting string values, no way of enforcing a type (needs to be part of schema)
-      var customProperties = new CustomPropertiesType();
-      xmlLink.setCustom(customProperties);
-      var xmlEntryElements = customProperties.getEntryElements();
-      link.getInputPropertyKeys().forEach( key ->
-        {
-          var xmlEntry = new org.goplanit.xml.generated.v2.EntryElement();
-          xmlEntry.setKeyAttribute(key);
-          xmlEntry.setValue(link.getInputProperty(key).toString());
-          xmlEntryElements.add(xmlEntry);
-        });
+      xmlLink.setCustom(createCustomProperties(link.getInputPropertyKeys(), link::getInputProperty));
     }
         
     /* link segments */
@@ -511,6 +502,27 @@ public class PlanitNetworkWriter extends UnTypedPlanitCrsWriterImpl<LayeredNetwo
   } 
   
   /**
+   * Create the custom properties element of a link or node from its input properties, each value written as text
+   *
+   * @param keys of the input properties
+   * @param valueByKey the value of each key
+   * @return the custom properties element
+   */
+  private static CustomPropertiesType createCustomProperties(
+      Collection<String> keys, Function<String, Object> valueByKey) {
+    //todo only supporting string values, no way of enforcing a type (needs to be part of schema)
+    var customProperties = new CustomPropertiesType();
+    var xmlEntryElements = customProperties.getEntryElements();
+    keys.forEach(key -> {
+      var xmlEntry = new org.goplanit.xml.generated.v2.EntryElement();
+      xmlEntry.setKeyAttribute(key);
+      xmlEntry.setValue(valueByKey.apply(key).toString());
+      xmlEntryElements.add(xmlEntry);
+    });
+    return customProperties;
+  }
+
+  /**
    *  Populate the xml /<node/> element
    * 
    * @param xmlNodeList to add node to
@@ -530,6 +542,11 @@ public class PlanitNetworkWriter extends UnTypedPlanitCrsWriterImpl<LayeredNetwo
 
     /* name */
     xmlNode.setName(node.getName());
+
+    /* input properties, as for links */
+    if(node.hasInputProperty()){
+      xmlNode.setCustom(createCustomProperties(node.getInputPropertyKeys(), node::getInputProperty));
+    }
     
     /* location */
     if(!node.hasPosition()){

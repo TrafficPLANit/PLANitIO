@@ -38,6 +38,9 @@
                     <gml:Point>
                         <gml:pos>0.0 0.0</gml:pos>
                     </gml:Point>
+                    <custom>
+                        <entryElement keyAttribute="dummyKey">dummyNodeValue</entryElement>
+                    </custom>
                 </node>
                 <node id="1">
                     <gml:Point>
