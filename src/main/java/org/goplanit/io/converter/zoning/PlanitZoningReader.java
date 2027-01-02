@@ -628,6 +628,7 @@ public class PlanitZoningReader extends BaseReaderImpl<Zoning> implements Zoning
     
     /* transfer zone connectoid access */
     List<XMLElementTransferConnectoid> xmlTransferConnectoids = xmlTransferZoneAccess.getConnectoids();
+    int removedConnectoids = 0;
     for(var xmlTransferConnectoid : xmlTransferConnectoids) {
 
       // accessNode
@@ -707,8 +708,21 @@ public class PlanitZoningReader extends BaseReaderImpl<Zoning> implements Zoning
 
       }
 
+      /* a transfer connectoid gives access to at least one transfer zone (#67): one without an access zone, or whose
+       * entries were all skipped, connects to nothing, so it goes, through the modifier */
+      if(connectoid.getNumberOfAccessZoneEntries() == 0){
+        LOGGER.warning(String.format("DISCARD: Transfer connectoid %s gives access to no transfer zone, removed",
+            xmlTransferConnectoid.getId()));
+        zoning.getZoningModifier().removeConnectoid(connectoid);
+        ++removedConnectoids;
+        continue;
+      }
+
       registerBySourceId(Connectoid.class, connectoid);
-    }        
+    }
+    if(removedConnectoids > 0){
+      zoning.getZoningModifier().recreateConnectoidIds();
+    }
   }
 
   /** parse the transfer zone groups from XML element into PLANit memory

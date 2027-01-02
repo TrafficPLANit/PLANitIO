@@ -1,7 +1,12 @@
 package org.goplanit.io.test.integration.converter;
 
+import java.io.File;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
+import java.util.stream.LongStream;
+import java.util.stream.Stream;
 
 import org.goplanit.converter.intermodal.IntermodalConverterFactory;
 import org.goplanit.converter.network.NetworkConverterFactory;
@@ -28,6 +33,9 @@ import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.id.IdGenerator;
 import org.goplanit.utils.id.IdGroupingToken;
 import org.goplanit.utils.locale.CountryNames;
+import org.goplanit.utils.test.LogRecorder;
+import org.goplanit.utils.zoning.connectoid.Connectoid;
+import org.goplanit.xml.utils.JAXBUtils;
 import org.goplanit.zoning.Zoning;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -36,6 +44,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.xmlunit.builder.Input;
 import org.xmlunit.matchers.CompareMatcher;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -150,6 +159,61 @@ public class ConverterTest extends TestBase {
     PlanitZoningWriter planitWriter = PlanitZoningWriterFactory.create(
         new PlanitZoningWriterSettings(outputPath.toString(), CountryNames.AUSTRALIA));
     assertThrows(PlanItRunTimeException.class, () -> planitWriter.write(zoning));
+  }
+
+  /**
+   * Read the input zoning of the converter test on its network, from the raw XML given
+   *
+   * @param xmlZoning to read
+   * @param network it refers to
+   * @return the zoning read and the number of warnings of the zoning reader
+   */
+  private static org.goplanit.utils.misc.Pair<Zoning, Integer> readZoning(
+      org.goplanit.xml.generated.v2.XMLElementMacroscopicZoning xmlZoning, MacroscopicNetwork network) {
+    var zoning = new Zoning(network.getIdGroupingToken(), network);
+    int warnings = LogRecorder.countWarnings(PlanitZoningReader.class,
+        () -> PlanitZoningReaderFactory.create(xmlZoning, network, zoning).read());
+    return org.goplanit.utils.misc.Pair.of(zoning, warnings);
+  }
+
+  /**
+   * A transfer connectoid gives access to at least one transfer zone: reading the zoning with one connectoid without
+   * an access zone, and one whose only entry is skipped (a PT vehicle stop entry without link segments), removes both
+   * with a warning each, and the connectoid ids stay contiguous (#67)
+   */
+  @Test
+  public void testTransferConnectoidWithoutAccessZoneIsRemoved() {
+    final Path inputPath = Path.of(TEST_CASE_PATH.toString(), "converter_test", "input");
+    PlanitNetworkReader networkReader = PlanitNetworkReaderFactory.create();
+    networkReader.getSettings().setInputDirectory(inputPath.toString());
+    var network = (MacroscopicNetwork) networkReader.read();
+    var zoningFile = new File[] {inputPath.resolve("zoning.xml").toFile()};
+
+    var asGiven = readZoning(JAXBUtils.generateInstanceFromXml(zoningFile,
+        org.goplanit.xml.generated.v2.XMLElementMacroscopicZoning.class,
+        org.goplanit.xml.generated.v1.XMLElementMacroscopicZoning.class, null), network);
+
+    var xmlZoning = JAXBUtils.generateInstanceFromXml(zoningFile,
+        org.goplanit.xml.generated.v2.XMLElementMacroscopicZoning.class,
+        org.goplanit.xml.generated.v1.XMLElementMacroscopicZoning.class, null);
+    var xmlConnectoids = xmlZoning.getIntermodal().getTransferzoneaccess().getConnectoids();
+    var withoutAccessZone = xmlConnectoids.get(0);
+    withoutAccessZone.getAccesszones().clear();
+    var withSkippedEntry = xmlConnectoids.get(1);
+    withSkippedEntry.getAccesszones().get(0).setLsrefs(null);
+    var broken = readZoning(xmlZoning, network);
+    var zoning = broken.first();
+
+    assertEquals(asGiven.first().getTransferConnectoids().size() - 2, zoning.getTransferConnectoids().size());
+    /* a warning for each removed, and the message for the skipped entry */
+    assertEquals(asGiven.second() + 3, broken.second());
+    for (var removed : List.of(withoutAccessZone, withSkippedEntry)) {
+      assertEquals(0, zoning.getTransferConnectoids().stream()
+          .filter(connectoid -> removed.getId().equals(connectoid.getXmlId())).count());
+    }
+    var ids = Stream.concat(zoning.getOdConnectoids().stream(), zoning.getTransferConnectoids().stream())
+        .map(Connectoid::getId).sorted().collect(Collectors.toList());
+    assertEquals(LongStream.range(0, ids.size()).boxed().collect(Collectors.toList()), ids);
   }
 
   /**

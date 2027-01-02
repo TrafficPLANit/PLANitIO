@@ -30,6 +30,7 @@ PLANitIO  Releases
 #64 Reading discrete demands left behind what it skipped: a household with an unknown zone, a tour with invalid times and a trip with an unknown mode stayed in the result, and so did tours nobody takes part in, such as those of skipped persons. These are now checked before registering, and tours nobody takes part in are removed with their sub-tours and trips through the modifier, with a warning
 #65 A node's custom properties were neither read nor written, only a link's; they are now read into the node's input properties and written back, such as the OSM tags of nodes kept with retainOsmTags
 #66 A node's name was written but not read; it is now read
+#67 A transfer connectoid without an access zone, or whose access zone entries were all skipped, was kept connecting to nothing; the zoning reader now removes it through the modifier with a warning
 
 ## 0.4.0
 
