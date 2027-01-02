@@ -1132,6 +1132,11 @@ public class PlanitNetworkReader extends NetworkReaderImpl {
         node.setExternalId(xmlNode.getExternalid());
       }
 
+      /* name */
+      if(xmlNode.getName() != null && !xmlNode.getName().isBlank()) {
+        node.setName(xmlNode.getName());
+      }
+
       /* input properties, as for links */
       if(xmlNode.getCustom() != null){
         xmlNode.getCustom().getEntryElements().forEach(

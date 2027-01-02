@@ -52,7 +52,7 @@ public class GeneratedGridWriterTest {
   /**
    * This test should verify that reading a network leads to a network that is exactly the same as writing this network
    * back to disk and reading it again. The custom input properties of a link and a node are written, and read back
-   * (#65 for the node)
+   * (#65 for the node), as is a node's name (#66)
    */
   @Test
   public void simple10x10GridWriterTest() {
@@ -63,6 +63,7 @@ public class GeneratedGridWriterTest {
       // add custom input property to test functionality as part of I/O
       network.getTransportLayers().getFirst().getLinks().getFirst().addInputProperty("dummyKey","dummyValue");
       network.getTransportLayers().getFirst().getNodes().getFirst().addInputProperty("dummyKey","dummyNodeValue");
+      network.getTransportLayers().getFirst().getNodes().getFirst().setName("corner");
 
       var writer = PlanitNetworkWriterFactory.create(GRID_WRITER_OUTPUT_PATH.toAbsolutePath().toString());
       writer.write(network);
@@ -101,6 +102,7 @@ public class GeneratedGridWriterTest {
       var readBack = PlanItIOTestHelper.readNetwork(GRID_WRITER_OUTPUT_PATH).getTransportLayers().getFirst();
       assertEquals("dummyValue", readBack.getLinks().getFirst().getInputProperty("dummyKey"));
       assertEquals("dummyNodeValue", readBack.getNodes().getFirst().getInputProperty("dummyKey"));
+      assertEquals("corner", readBack.getNodes().getFirst().getName());
 
       deleteFile(Path.of(GRID_WRITER_OUTPUT_PATH.toAbsolutePath().toString(), "network.xml").toString());
       deleteFile(Path.of(GRID_WRITER_OUTPUT_PATH.toAbsolutePath().toString(), "zoning.xml").toString());
